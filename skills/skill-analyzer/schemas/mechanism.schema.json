@@ -1,0 +1,219 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "机制还原与触发审计 (03_mechanism.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_id",
+    "generated_at",
+    "analysis_scope",
+    "evidence_ids",
+    "domain",
+    "skill_archetype",
+    "summary",
+    "goal",
+    "trigger_audit",
+    "context_design",
+    "verdict_quadrant",
+    "workflow",
+    "state_model",
+    "tools",
+    "key_locations"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "minLength": 1 },
+    "project_id": { "type": "string", "minLength": 1 },
+    "generated_at": { "type": "string", "minLength": 1 },
+    "analysis_scope": { "type": "string", "minLength": 1 },
+    "evidence_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "domain": {
+      "enum": [
+        "software_engineering",
+        "data_analytics",
+        "content_creative",
+        "product_research",
+        "devops_infra",
+        "business_ops",
+        "agent_meta",
+        "other"
+      ]
+    },
+    "sub_domain": { "type": "string" },
+    "skill_archetype": {
+      "enum": ["instructional", "scripted", "workflow_system"]
+    },
+    "profile_id": {
+      "enum": ["knowledge", "generator", "workflow", "adapter", "stateful", "orchestrator"]
+    },
+    "summary": { "type": "string", "minLength": 1 },
+    "goal": {
+      "type": "object",
+      "required": ["core_problem", "target_users", "success_criteria", "in_scope", "out_of_scope"],
+      "properties": {
+        "core_problem": { "type": "string", "minLength": 1 },
+        "solution_approach": { "type": "string", "minLength": 1 },
+        "target_users": { "type": "string", "minLength": 1 },
+        "success_criteria": { "type": "string", "minLength": 1 },
+        "in_scope": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "out_of_scope": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "user_guide": {
+      "type": "object",
+      "description": "面向无开发经验普通使用者的通俗说明层（禁用未解释的缩写、函数名与源码行号）",
+      "required": ["one_liner", "simple_flow", "safety_note"],
+      "properties": {
+        "one_liner": { "type": "string", "minLength": 1 },
+        "best_for": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "not_for": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "inputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "outputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "simple_flow": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["title", "description"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "example_prompts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "safety_note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "trigger_audit": {
+      "type": "object",
+      "required": ["description_clarity", "positive_triggers", "negative_boundaries", "false_trigger_risks"],
+      "properties": {
+        "description_clarity": { "enum": ["precise", "broad", "ambiguous", "missing"] },
+        "positive_triggers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "negative_boundaries": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "false_trigger_risks": { "type": "string", "minLength": 1 }
+      }
+    },
+    "context_design": {
+      "type": "object",
+      "required": ["progressive_disclosure", "core_approach", "unverified_assumptions"],
+      "properties": {
+        "progressive_disclosure": { "enum": ["good", "partial", "none"] },
+        "core_approach": { "type": "string", "minLength": 1 },
+        "unverified_assumptions": { "type": "array", "items": { "type": "string" } },
+        "loading_layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["layer", "path_or_pattern", "role_summary", "load_timing", "trigger_condition"],
+            "properties": {
+              "layer": { "enum": ["entrypoint", "reference", "script", "schema", "asset"] },
+              "path_or_pattern": { "type": "string", "minLength": 1 },
+              "role_summary": { "type": "string", "minLength": 1 },
+              "load_timing": { "enum": ["always", "on_demand", "tool_exec", "dev_only"] },
+              "trigger_condition": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "key_techniques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "category", "why_it_works", "implementation"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "category": { "enum": ["prompt_craft", "workflow_gate", "context_trick", "deterministic_guard", "anti_pattern"] },
+          "why_it_works": { "type": "string", "minLength": 1 },
+          "implementation": { "type": "string", "minLength": 1 },
+          "source_ref": { "type": "string" }
+        }
+      }
+    },
+    "verdict_quadrant": {
+      "enum": ["high_value_core", "stability_moat", "over_engineered", "high_risk", "inconclusive"]
+    },
+    "adoption_verdict": {
+      "type": "object",
+      "required": ["recommendation", "headline", "reasons"],
+      "properties": {
+        "recommendation": { "enum": ["adopt", "caution", "hold"] },
+        "headline": { "type": "string", "minLength": 1 },
+        "reasons": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "node_type"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "node_type": { "enum": ["start", "step", "decision", "tool_call", "human_gate", "end"] },
+              "source_ref": { "type": "string" }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 },
+              "condition": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "state_model": {
+      "type": "object",
+      "required": ["persistence_mechanism", "risk_notes"],
+      "properties": {
+        "persistence_mechanism": {
+          "enum": ["none", "llm_memory_only", "file_artifact", "external_state_machine"]
+        },
+        "risk_notes": { "type": "string", "minLength": 1 }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "purpose", "has_error_fallback"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "purpose": { "type": "string", "minLength": 1 },
+          "has_error_fallback": { "type": "boolean" },
+          "fallback_detail": { "type": "string" }
+        }
+      }
+    },
+    "key_locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "file_path", "line_start", "description"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "file_path": { "type": "string", "minLength": 1 },
+          "line_start": { "type": "integer", "minimum": 1 },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

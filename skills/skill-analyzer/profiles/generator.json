@@ -1,0 +1,30 @@
+{
+  "profile_id": "generator",
+  "label": "生成构建型",
+  "description": "面向界面、文档、脚手架或媒体内容的生成与质量检查，常携带模板、设计规范或大型静态资产。",
+  "default_archetype": "scripted",
+  "skip_system_model_allowed": false,
+  "signals": [
+    "包含 assets/、模板、图库数据或风格规范目录",
+    "核心目标是生成产物并通过 lint/render/check 质检",
+    "入口容易因堆叠风格规则而出现 Token 膨胀"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.2,
+    "context_budget": 0.3,
+    "control_flow": 0.15,
+    "security_boundary": 0.15,
+    "maintainability": 0.2
+  },
+  "focus_checks": [
+    "入口 SKILL.md 是否超过 2,500t 推荐预算，静态数据/模板是否误放 scripts/",
+    "输出质量校验是否由确定性脚本保障，还是仅靠口头约束",
+    "生成过程若涉及外部图片 API 或无头浏览器，缺失凭据时是否优雅降级",
+    "是否存在双份维护的规则表或文档与脚本实现漂移"
+  ],
+  "reader_highlights": [
+    "常驻上下文成本与大体积资产是否按需隔离",
+    "它如何防止大模型生成千篇一律的模板结果",
+    "运行依赖、可选环境变量与生成质检机制"
+  ]
+}

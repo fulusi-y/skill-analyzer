@@ -1,0 +1,47 @@
+{
+  "profile_id": "orchestrator",
+  "label": "编排路由型",
+  "description": "入口很薄、按条件把任务分流或委托给其他 Skill、子代理或工具的能力地图型技能；核心审查点在路由边界、交接契约与终止条件。",
+  "default_archetype": "workflow_system",
+  "skip_system_model_allowed": false,
+  "signals": [
+    "SKILL.md 主要是触发路由表、能力地图、分流规则与交接契约",
+    "实际任务委托给其他 Skill、子代理或外部工具完成，自身不重复实现子能力",
+    "容易与工作区内同域兄弟 Skill 发生触发重叠或规则冲突"
+  ],
+  "use_when": [
+    "技能定位是统一入口、任务分发器或跨技能调度器",
+    "需要重点审计误触发、转派交接契约与无限回退风险"
+  ],
+  "not_when": [
+    "自身完整实现全部核心流程（选 workflow 或 stateful）",
+    "只封装单个外部 CLI/MCP/API 且不做路由分流（选 adapter）"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.35,
+    "context_budget": 0.2,
+    "control_flow": 0.25,
+    "security_boundary": 0.1,
+    "maintainability": 0.1
+  },
+  "focus_checks": [
+    "路由边界：入口是否足够薄，正负触发词能否与子能力/兄弟 Skill 清晰区分",
+    "交接契约：每次委托/转派的输入、输出、失败回传与缺失信息澄清是否完整",
+    "职责归属：是否避免重复实现被委托能力，不适用边界是否明确",
+    "终止条件：回退、重试与循环转派是否有明确上限，防止死循环"
+  ],
+  "security_focus": [
+    "路由是否会被不可信输入诱导转派至高权限能力",
+    "交接上下文是否会透传注入文本或敏感凭据",
+    "跨 Skill 规则冲突是否导致安全约束被稀释"
+  ],
+  "eval_focus": {
+    "required_case_types": ["trigger", "ambiguous_input", "edge_failure"],
+    "notes": "重点测试近义请求分流准确率、模糊请求是否先澄清再转派，以及被委托能力不可用时的失败回传。"
+  },
+  "reader_highlights": [
+    "它负责把哪些请求分流给哪些子能力",
+    "触发词是否清晰、会不会和现有 Skill 打架",
+    "子能力失败或信息不足时的回退机制"
+  ]
+}

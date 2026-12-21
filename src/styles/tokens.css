@@ -1,0 +1,162 @@
+/*
+ * Design System Core Tokens (Atmospheric Studio Architecture)
+ * -----------------------------------------------------------------------------
+ * Material Hierarchy:
+ *   Layer 0 --ds-canvas        : Atmospheric ground with radial skylight blooms
+ *   Layer 1 --ds-chrome        : Translucent frosted rail & command header
+ *   Layer 2 --ds-surface       : Elevated reading plane with specular top edge
+ *   Layer 3 --ds-surface-subtle: Recessed quiet track / code well / detail fold
+ * Accent (--ds-brand ramp) reserved strictly for active focus & primary actions.
+ */
+
+:root {
+  /* Typography Voice */
+  --ds-font-display: "Plus Jakarta Sans", "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --ds-font-body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ds-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Spatial Radius Scale (nested math: r_inner = r_outer - pad) */
+  --ds-radius-panel: 16px;
+  --ds-radius-control: 10px;
+  --ds-radius-inner: 7px;
+
+  /* Default Atmosphere: Swiss Precision (Light) */
+  --ds-canvas: #f4f6fb;
+  --ds-chrome: rgba(250, 251, 254, 0.78);
+  --ds-surface: rgba(255, 255, 255, 0.88);
+  --ds-surface-solid: #ffffff;
+  --ds-surface-subtle: rgba(239, 243, 250, 0.82);
+  --ds-surface-hover: rgba(231, 237, 248, 0.72);
+  --ds-code-bg: #f6f8fc;
+
+  /* Ink Hierarchy (WCAG AA tuned) */
+  --ds-ink: #0c1220;
+  --ds-ink-secondary: #334155;
+  --ds-ink-muted: #5e6c84;
+  --ds-ink-faint: #8c99ae;
+
+  /* Hairlines & Specular Edges */
+  --ds-border: rgba(12, 18, 32, 0.08);
+  --ds-border-subtle: rgba(12, 18, 32, 0.048);
+  --ds-border-strong: rgba(12, 18, 32, 0.14);
+  --ds-specular: rgba(255, 255, 255, 0.9);
+
+  /* Brand Tonal Ramp (Cobalt Blueprint) */
+  --ds-brand: #1d5bff;
+  --ds-brand-hover: #1448d6;
+  --ds-brand-soft: rgba(29, 91, 255, 0.085);
+  --ds-brand-soft-strong: rgba(29, 91, 255, 0.15);
+  --ds-brand-fg: #ffffff;
+
+  /* Ambient Lighting Blooms (subtle, tasteful depth — never neon slop) */
+  --ds-bloom-1: rgba(29, 91, 255, 0.09);
+  --ds-bloom-2: rgba(14, 165, 233, 0.07);
+  --ds-bloom-3: rgba(99, 102, 241, 0.055);
+  --ds-grid-dot: rgba(15, 23, 42, 0.065);
+  --ds-grid-size: 28px;
+
+  /* Strict Semantic Status Tokens */
+  --ds-success: #0d8a55;
+  --ds-success-soft: rgba(13, 138, 85, 0.09);
+  --ds-warning: #c26a06;
+  --ds-warning-soft: rgba(194, 106, 6, 0.1);
+  --ds-danger: #d92d3a;
+  --ds-danger-soft: rgba(217, 45, 58, 0.09);
+
+  /* Layered Ambient Elevation (Light) */
+  --ds-shadow-panel:
+    0 1px 0 0 var(--ds-specular) inset,
+    0 1px 2px rgba(12, 18, 32, 0.03),
+    0 8px 24px -12px rgba(12, 18, 32, 0.06);
+  --ds-shadow-float:
+    0 1px 0 0 var(--ds-specular) inset,
+    0 12px 40px -12px rgba(12, 18, 32, 0.14),
+    0 2px 8px rgba(12, 18, 32, 0.06);
+  --ds-shadow-brand:
+    0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
+    0 4px 14px -4px rgba(29, 91, 255, 0.42);
+}
+
+:root.dark {
+  --ds-canvas: #070a11;
+  --ds-chrome: rgba(11, 15, 24, 0.78);
+  --ds-surface: rgba(17, 22, 34, 0.78);
+  --ds-surface-solid: #111622;
+  --ds-surface-subtle: rgba(24, 31, 47, 0.76);
+  --ds-surface-hover: rgba(33, 42, 62, 0.72);
+  --ds-code-bg: #0b0f19;
+
+  --ds-ink: #f1f5f9;
+  --ds-ink-secondary: #cbd5e1;
+  --ds-ink-muted: #93a1b7;
+  --ds-ink-faint: #64738b;
+
+  --ds-border: rgba(226, 232, 240, 0.085);
+  --ds-border-subtle: rgba(226, 232, 240, 0.048);
+  --ds-border-strong: rgba(226, 232, 240, 0.15);
+  --ds-specular: rgba(255, 255, 255, 0.06);
+
+  --ds-brand: #5b8cff;
+  --ds-brand-hover: #7ba3ff;
+  --ds-brand-soft: rgba(91, 140, 255, 0.14);
+  --ds-brand-soft-strong: rgba(91, 140, 255, 0.22);
+  --ds-brand-fg: #060911;
+
+  --ds-bloom-1: rgba(59, 130, 246, 0.14);
+  --ds-bloom-2: rgba(14, 165, 233, 0.08);
+  --ds-bloom-3: rgba(99, 102, 241, 0.09);
+  --ds-grid-dot: rgba(226, 232, 240, 0.06);
+
+  --ds-success: #34d399;
+  --ds-success-soft: rgba(52, 211, 153, 0.13);
+  --ds-warning: #fbbf24;
+  --ds-warning-soft: rgba(251, 191, 36, 0.14);
+  --ds-danger: #fb7185;
+  --ds-danger-soft: rgba(251, 113, 133, 0.14);
+
+  --ds-shadow-panel:
+    0 1px 0 0 var(--ds-specular) inset,
+    0 12px 32px -16px rgba(0, 0, 0, 0.55);
+  --ds-shadow-float:
+    0 1px 0 0 var(--ds-specular) inset,
+    0 24px 64px -16px rgba(0, 0, 0, 0.72);
+  --ds-shadow-brand:
+    0 1px 0 0 rgba(255, 255, 255, 0.28) inset,
+    0 6px 18px -6px rgba(91, 140, 255, 0.5);
+}
+
+@theme inline {
+  --color-canvas: var(--ds-canvas);
+  --color-chrome: var(--ds-chrome);
+  --color-surface: var(--ds-surface);
+  --color-surface-solid: var(--ds-surface-solid);
+  --color-surface-subtle: var(--ds-surface-subtle);
+  --color-surface-hover: var(--ds-surface-hover);
+  --color-code-bg: var(--ds-code-bg);
+
+  --color-ink: var(--ds-ink);
+  --color-ink-secondary: var(--ds-ink-secondary);
+  --color-ink-muted: var(--ds-ink-muted);
+  --color-ink-faint: var(--ds-ink-faint);
+
+  --color-line: var(--ds-border);
+  --color-line-subtle: var(--ds-border-subtle);
+  --color-line-strong: var(--ds-border-strong);
+
+  --color-brand: var(--ds-brand);
+  --color-brand-hover: var(--ds-brand-hover);
+  --color-brand-soft: var(--ds-brand-soft);
+  --color-brand-soft-strong: var(--ds-brand-soft-strong);
+  --color-brand-fg: var(--ds-brand-fg);
+
+  --color-ok: var(--ds-success);
+  --color-ok-soft: var(--ds-success-soft);
+  --color-warn: var(--ds-warning);
+  --color-warn-soft: var(--ds-warning-soft);
+  --color-err: var(--ds-danger);
+  --color-err-soft: var(--ds-danger-soft);
+
+  --radius-panel: var(--ds-radius-panel);
+  --radius-control: var(--ds-radius-control);
+  --radius-inner: var(--ds-radius-inner);
+}

@@ -1,0 +1,30 @@
+{
+  "profile_id": "knowledge",
+  "label": "知识规范型",
+  "description": "以设计准则、领域清单、写作/审查规范和提示词心法为主，几乎无独立代码或持久化状态。",
+  "default_archetype": "instructional",
+  "skip_system_model_allowed": true,
+  "signals": [
+    "无 scripts/ 或仅含极少辅助校验脚本",
+    "主体为 SKILL.md 与 references/ Markdown 手册",
+    "无外部 API、数据库或全局配置改写"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.3,
+    "context_budget": 0.3,
+    "control_flow": 0.1,
+    "security_boundary": 0.1,
+    "maintainability": 0.2
+  },
+  "focus_checks": [
+    "description 是否明确区分正向适用与负向排除场景，避免泛化误触发",
+    "核心规则是否精炼留在入口、细节是否按需拆入 references/ 并无孤立文件",
+    "经验建议是否可执行、可验证，而非空泛口号",
+    "参考文档中是否混入过时规范或互相冲突的规则"
+  ],
+  "reader_highlights": [
+    "它沉淀了哪些可复用的核心技巧与反模式禁令",
+    "触发边界清不清晰、会不会乱触发",
+    "常驻上下文是否足够轻量"
+  ]
+}

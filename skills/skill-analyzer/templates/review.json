@@ -1,0 +1,59 @@
+{
+  "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
+  "schema_version": "4.1",
+  "perspectives_used": [
+    "trigger_routing",
+    "context_budget",
+    "control_flow",
+    "security_boundary",
+    "maintainability"
+  ],
+  "dimension_scores": [
+    {
+      "dimension": "trigger_routing",
+      "status": "unverified",
+      "score": 0,
+      "rationale": "REPLACE_ME — 评分依据"
+    },
+    {
+      "dimension": "context_budget",
+      "status": "unverified",
+      "score": 0,
+      "rationale": "REPLACE_ME — 评分依据"
+    },
+    {
+      "dimension": "control_flow",
+      "status": "unverified",
+      "score": 0,
+      "rationale": "REPLACE_ME — 评分依据"
+    },
+    {
+      "dimension": "security_boundary",
+      "status": "unverified",
+      "score": 0,
+      "rationale": "REPLACE_ME — 评分依据"
+    },
+    {
+      "dimension": "maintainability",
+      "status": "unverified",
+      "score": 0,
+      "rationale": "REPLACE_ME — 评分依据"
+    }
+  ],
+  "profile_checks": [
+    {
+      "check_id": "REPLACE_ME — 对应所选 Profile focus_checks 的检查编号或名称",
+      "status": "unverified",
+      "rationale": "REPLACE_ME — 逐项核验结论；pass/partial/fail 必须带 evidence_ids",
+      "evidence_ids": []
+    }
+  ],
+  "issues": [],
+  "coverage": {
+    "files_reviewed": [
+      "SKILL.md"
+    ],
+    "not_reviewed": [],
+    "limitations": "REPLACE_ME — 审查覆盖范围与局限说明"
+  }
+}

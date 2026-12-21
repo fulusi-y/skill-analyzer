@@ -1,0 +1,21 @@
+# 私有开发留存：不提交、不打包、不在 SKILL.md 中引用
+.dev/
+
+# 运行工作区与产物
+.analyzer/
+.analysis/
+*.log
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 依赖与系统噪音
+node_modules/
+.DS_Store
+Thumbs.db
+
+# 浏览器截图 / 临时调试产物
+.playwright-mcp/
+shots-*.png

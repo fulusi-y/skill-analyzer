@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Skill 分析类型 Profile (profiles/*.json)",
+  "type": "object",
+  "required": [
+    "profile_id",
+    "label",
+    "description",
+    "default_archetype",
+    "skip_system_model_allowed",
+    "signals",
+    "dimension_weights",
+    "focus_checks",
+    "reader_highlights"
+  ],
+  "properties": {
+    "profile_id": {
+      "enum": ["knowledge", "generator", "workflow", "adapter", "stateful", "orchestrator"]
+    },
+    "label": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "default_archetype": {
+      "enum": ["instructional", "scripted", "workflow_system"]
+    },
+    "skip_system_model_allowed": { "type": "boolean" },
+    "signals": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "dimension_weights": {
+      "type": "object",
+      "required": [
+        "trigger_routing",
+        "context_budget",
+        "control_flow",
+        "security_boundary",
+        "maintainability"
+      ],
+      "properties": {
+        "trigger_routing": { "type": "number", "minimum": 0, "maximum": 1 },
+        "context_budget": { "type": "number", "minimum": 0, "maximum": 1 },
+        "control_flow": { "type": "number", "minimum": 0, "maximum": 1 },
+        "security_boundary": { "type": "number", "minimum": 0, "maximum": 1 },
+        "maintainability": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "focus_checks": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "reader_highlights": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "use_when": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "not_when": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "security_focus": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "eval_focus": {
+      "type": "object",
+      "properties": {
+        "required_case_types": {
+          "type": "array",
+          "items": {
+            "enum": ["happy_path", "ambiguous_input", "edge_failure", "trigger", "adversarial", "regression"]
+          }
+        },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "profile_id": "adapter",
+  "label": "外部工具适配型",
+  "description": "封装外部 CLI、MCP 服务、HTTP API 或本地浏览器等能力，核心风险集中在权限、密钥与副作用。",
+  "default_archetype": "scripted",
+  "skip_system_model_allowed": false,
+  "signals": [
+    "调用 subprocess / execSync / fetch / urllib / git clone",
+    "依赖环境变量、API Key、MCP Server 或宿主机 CLI",
+    "可能访问外网或改写用户主目录/全局配置"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.15,
+    "context_budget": 0.1,
+    "control_flow": 0.2,
+    "security_boundary": 0.4,
+    "maintainability": 0.15
+  },
+  "focus_checks": [
+    "逐项核实 env_vars、network_hosts、exec_commands 与 global_config_paths",
+    "所有外部调用是否设置超时、错误处理、命令参数转义与失败降级",
+    "是否存在硬编码密钥、shell=True 或未校验目标路径的写入风险",
+    "缺失外部工具/密钥时是否明确报错或安全退出，不留半成品文件"
+  ],
+  "reader_highlights": [
+    "会动哪些权限、环境变量、网络与全局配置",
+    "缺失依赖或网络卡顿时如何降级兜底",
+    "高危调用对应的真实源码行号"
+  ]
+}

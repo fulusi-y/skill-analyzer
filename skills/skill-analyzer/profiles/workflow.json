@@ -1,0 +1,30 @@
+{
+  "profile_id": "workflow",
+  "label": "多阶段工作流型",
+  "description": "编排多步任务、阶段依赖、人工审批门禁或确定性校验脚本的系统型或元技能。",
+  "default_archetype": "workflow_system",
+  "skip_system_model_allowed": false,
+  "signals": [
+    "具有显式阶段顺序（Step 1..N）、门禁或审批节点",
+    "包含 schemas/ 或 cli.py 等确定性校验器",
+    "存在明确的草稿提交、验证与报告闭环"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.15,
+    "context_budget": 0.2,
+    "control_flow": 0.3,
+    "security_boundary": 0.2,
+    "maintainability": 0.15
+  },
+  "focus_checks": [
+    "阶段前置依赖与人工确认门禁是否由代码硬性拦截，而非仅写在提示词里",
+    "失败路径、断点恢复与超时清理是否闭环",
+    "是否有效防范 Prompt Injection 或证据/结果伪造",
+    "入口路由与 references/ 指南之间是否保持一致且无版本漂移"
+  ],
+  "reader_highlights": [
+    "核心步骤如何串联与防错（门禁设计心法）",
+    "哪些环节真正执行代码，哪些环节靠模型推理",
+    "是否经过真实运行验证与回归测试"
+  ]
+}

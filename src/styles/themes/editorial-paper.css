@@ -1,0 +1,78 @@
+/*
+ * Theme 02: 纸感研报 (Editorial Paper)
+ * Museum cotton alabaster + sunlit mineral teal/sage wash + Source Serif 4 editorial display.
+ */
+
+:root[data-theme="editorial"] {
+  --ds-font-display: "Source Serif 4", "Plus Jakarta Sans", "Songti SC", "PingFang SC", serif;
+  --ds-font-body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --ds-radius-panel: 12px;
+  --ds-radius-control: 8px;
+  --ds-radius-inner: 5px;
+
+  --ds-canvas: #f7f4ee;
+  --ds-chrome: rgba(252, 250, 246, 0.8);
+  --ds-surface: rgba(255, 254, 251, 0.9);
+  --ds-surface-solid: #fffefb;
+  --ds-surface-subtle: rgba(240, 235, 224, 0.8);
+  --ds-surface-hover: rgba(232, 225, 211, 0.7);
+  --ds-code-bg: #f4efe6;
+
+  --ds-ink: #1a1714;
+  --ds-ink-secondary: #433d36;
+  --ds-ink-muted: #726a60;
+  --ds-ink-faint: #a1978b;
+
+  --ds-border: rgba(26, 23, 20, 0.09);
+  --ds-border-subtle: rgba(26, 23, 20, 0.05);
+  --ds-border-strong: rgba(26, 23, 20, 0.16);
+  --ds-specular: rgba(255, 255, 252, 0.92);
+
+  --ds-brand: #0e6962;
+  --ds-brand-hover: #0a524c;
+  --ds-brand-soft: rgba(14, 105, 98, 0.085);
+  --ds-brand-soft-strong: rgba(14, 105, 98, 0.15);
+  --ds-brand-fg: #fdfcf9;
+
+  --ds-bloom-1: rgba(14, 105, 98, 0.085);
+  --ds-bloom-2: rgba(180, 134, 62, 0.075);
+  --ds-bloom-3: rgba(16, 120, 96, 0.05);
+  --ds-grid-dot: rgba(26, 23, 20, 0.055);
+  --ds-shadow-brand:
+    0 1px 0 0 rgba(255, 255, 255, 0.2) inset,
+    0 4px 14px -4px rgba(14, 105, 98, 0.36);
+}
+
+:root.dark[data-theme="editorial"] {
+  --ds-canvas: #0f0e0c;
+  --ds-chrome: rgba(21, 19, 17, 0.8);
+  --ds-surface: rgba(27, 24, 21, 0.82);
+  --ds-surface-solid: #1b1815;
+  --ds-surface-subtle: rgba(37, 33, 29, 0.78);
+  --ds-surface-hover: rgba(47, 42, 37, 0.72);
+  --ds-code-bg: #141210;
+
+  --ds-ink: #f5f2ec;
+  --ds-ink-secondary: #d6d0c7;
+  --ds-ink-muted: #a29a8f;
+  --ds-ink-faint: #70685e;
+
+  --ds-border: rgba(245, 242, 236, 0.095);
+  --ds-border-subtle: rgba(245, 242, 236, 0.055);
+  --ds-border-strong: rgba(245, 242, 236, 0.16);
+  --ds-specular: rgba(255, 248, 232, 0.05);
+
+  --ds-brand: #2dd4bf;
+  --ds-brand-hover: #5eead4;
+  --ds-brand-soft: rgba(45, 212, 191, 0.14);
+  --ds-brand-soft-strong: rgba(45, 212, 191, 0.22);
+  --ds-brand-fg: #052e2a;
+
+  --ds-bloom-1: rgba(20, 184, 166, 0.115);
+  --ds-bloom-2: rgba(217, 167, 86, 0.075);
+  --ds-bloom-3: rgba(16, 185, 129, 0.06);
+  --ds-grid-dot: rgba(245, 242, 236, 0.048);
+  --ds-shadow-brand:
+    0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
+    0 6px 18px -6px rgba(45, 212, 191, 0.42);
+}

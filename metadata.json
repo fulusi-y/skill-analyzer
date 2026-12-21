@@ -1,0 +1,8 @@
+{
+  "name": "Skill Analyzer Workbench",
+  "description": "White-box reverse-engineering, security audit, and verification workbench for AI Agent Skills.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

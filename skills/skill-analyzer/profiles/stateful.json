@@ -1,0 +1,30 @@
+{
+  "profile_id": "stateful",
+  "label": "有状态系统型",
+  "description": "维护持久化工作区、不可变快照、数据库或跨会话状态机，核心关注数据一致性与原子操作。",
+  "default_archetype": "workflow_system",
+  "skip_system_model_allowed": false,
+  "signals": [
+    "创建或维护 workspace、state.json、本地数据库或缓存目录",
+    "存在明确的实体 CRUD 生命周期与版本迁移",
+    "对符号链接、路径越界与并发覆盖敏感"
+  ],
+  "dimension_weights": {
+    "trigger_routing": 0.1,
+    "context_budget": 0.15,
+    "control_flow": 0.25,
+    "security_boundary": 0.3,
+    "maintainability": 0.2
+  },
+  "focus_checks": [
+    "状态落盘是否采用原子写（临时文件 + rename）并防止部分损坏",
+    "是否校验路径穿越、符号链接隔离与快照不可变性",
+    "实体字段是否有 Schema 约束，历史数据迁移是否兼容",
+    "清理、覆盖或回滚操作是否可审计且不误删用户数据"
+  ],
+  "reader_highlights": [
+    "持久化实体怎么设计、会不会丢状态或写坏文件",
+    "跨会话恢复机制与目录隔离边界",
+    "写入与删除的真实磁盘副作用"
+  ]
+}

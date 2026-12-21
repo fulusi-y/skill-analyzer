@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import "./themes.css";
+@import "./base.css";
+@import "./effect.css";
+@import "./animations.css";

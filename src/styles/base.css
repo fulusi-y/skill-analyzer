@@ -1,0 +1,92 @@
+@layer base {
+  :root {
+    font-family: var(--ds-font-body);
+    color: var(--ds-ink);
+    background-color: var(--ds-canvas);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--ds-font-display);
+    text-wrap: balance;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--ds-font-mono);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Elevated reading surface with hairline + specular top edge */
+  .ds-panel {
+    background-color: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-panel);
+    box-shadow: var(--ds-shadow-panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Translucent frosted chrome for rail & sticky command header */
+  .ds-chrome {
+    background-color: var(--ds-chrome);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  }
+
+  /* Floating overlays: command palette, popover, modal, drawer */
+  .ds-float {
+    background-color: var(--ds-surface-solid);
+    border: 1px solid var(--ds-border-strong);
+    border-radius: var(--ds-radius-panel);
+    box-shadow: var(--ds-shadow-float);
+  }
+
+  .ds-btn-primary {
+    background-color: var(--ds-brand);
+    color: var(--ds-brand-fg);
+    box-shadow: var(--ds-shadow-brand);
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 140ms ease,
+      filter 140ms ease;
+  }
+  .ds-btn-primary:hover:not(:disabled) {
+    background-color: var(--ds-brand-hover);
+  }
+  .ds-btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Refined scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--ds-border-strong);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ds-ink-faint);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ds-brand);
+    outline-offset: 2px;
+  }
+}

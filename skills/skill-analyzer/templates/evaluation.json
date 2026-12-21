@@ -1,0 +1,54 @@
+{
+  "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
+  "schema_version": "4.1",
+  "overall_verdict": "REPLACE_ME — 诚实概括评测结果（未实测须注明）",
+  "trigger_tests": [
+    {
+      "case_id": "TR-1",
+      "prompt": "REPLACE_ME — 测试提示词",
+      "expected_trigger": true,
+      "actual_assessment": "unverified",
+      "rationale": "REPLACE_ME — 判断依据",
+      "evidence_ids": [
+        "EV-1"
+      ]
+    }
+  ],
+  "task_benchmarks": {
+    "evaluation_mode": "simulated",
+    "cases": [
+      {
+        "case_id": "BM-1",
+        "case_type": "happy_path",
+        "prompt": "REPLACE_ME — 对比测试任务",
+        "baseline": {
+          "turns": 0,
+          "est_tokens": 0,
+          "tool_calls": 0,
+          "trajectory_summary": "REPLACE_ME — 裸模型执行路径",
+          "output_snippet": "REPLACE_ME — 裸模型产出摘要"
+        },
+        "target": {
+          "turns": 0,
+          "est_tokens": 0,
+          "tool_calls": 0,
+          "trajectory_summary": "REPLACE_ME — 使用 Skill 执行路径",
+          "output_snippet": "REPLACE_ME — 使用 Skill 产出摘要"
+        },
+        "delta_analysis": "REPLACE_ME — 关键收益与成本差异",
+        "evidence_ids": [
+          "EV-1"
+        ]
+      }
+    ]
+  },
+  "runtime_validation": {
+    "verification_status": "not_assessed",
+    "environment": "REPLACE_ME — 运行环境说明",
+    "cases": []
+  },
+  "ecosystem": {
+    "compared_projects": [],
+    "conflicts": []
+  }
+}

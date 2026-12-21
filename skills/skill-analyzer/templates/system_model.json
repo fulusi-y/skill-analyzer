@@ -1,0 +1,31 @@
+{
+  "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
+  "schema_version": "4.1",
+  "evidence_ids": [
+    "EV-1"
+  ],
+  "modules": [],
+  "dependencies": [],
+  "entities": [],
+  "relations": [],
+  "operations": [],
+  "integrations": [
+    {
+      "id": "INT-1",
+      "name": "REPLACE_ME — 外部 CLI/MCP/API/配置名称（无集成可清空数组）",
+      "type": "cli",
+      "purpose": "REPLACE_ME — 调用目的",
+      "entrypoint": "REPLACE_ME — 调用入口文件或行号",
+      "side_effects": [],
+      "env_vars": [],
+      "network_hosts": [],
+      "global_config_paths": [],
+      "exec_commands": [],
+      "fs_write_paths": [],
+      "error_handling": "REPLACE_ME — 超时与失败降级说明",
+      "evidence_ids": [
+        "EV-1"
+      ]
+    }
+  ]
+}

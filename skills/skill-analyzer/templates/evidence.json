@@ -1,0 +1,14 @@
+{
+  "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
+  "schema_version": "4.1",
+  "evidence": [
+    {
+      "evidence_id": "EV-1",
+      "kind": "source",
+      "locator": "REPLACE_ME — 例如 SKILL.md:1-12",
+      "excerpt_or_observation": "REPLACE_ME — 真实源码摘录或静态/运行观察",
+      "collected_at": "REPLACE_ME — UTC ISO-8601 时间戳",
+      "confidence": "medium"
+    }
+  ]
+}

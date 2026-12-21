@@ -1,0 +1,108 @@
+{
+  "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
+  "schema_version": "4.1",
+  "evidence_ids": [
+    "EV-1"
+  ],
+  "domain": "other",
+  "sub_domain": "REPLACE_ME — 细分场景",
+  "skill_archetype": "instructional",
+  "profile_id": "knowledge",
+  "summary": "REPLACE_ME — 一句话概括核心机制与定位",
+  "goal": {
+    "core_problem": "REPLACE_ME — 它解决了裸模型的什么痛点",
+    "solution_approach": "REPLACE_ME — 分几步、用什么抓手解决问题",
+    "target_users": "REPLACE_ME — 目标用户",
+    "success_criteria": "REPLACE_ME — 什么算成功完成",
+    "in_scope": [
+      "REPLACE_ME — 适用范围"
+    ],
+    "out_of_scope": []
+  },
+  "user_guide": {
+    "one_liner": "REPLACE_ME — 用一句普通人听得懂的话说清它能帮你完成什么（禁写代码文件名或未解释缩写）",
+    "best_for": [
+      "REPLACE_ME — 适合哪类日常任务或人群"
+    ],
+    "not_for": [],
+    "inputs": [
+      "REPLACE_ME — 使用前你需要提供什么"
+    ],
+    "outputs": [
+      "REPLACE_ME — 完成后它会交付什么结果"
+    ],
+    "simple_flow": [
+      {
+        "title": "REPLACE_ME — 第1步短标题",
+        "description": "REPLACE_ME — 用日常语言说明这一步在做什么"
+      }
+    ],
+    "example_prompts": [
+      "REPLACE_ME — 普通用户可以直接复制的一句话提问"
+    ],
+    "safety_note": "REPLACE_ME — 一句话提醒是否安全、是否需要额外装软件、会不会联网或改动本地文件"
+  },
+  "trigger_audit": {
+    "description_clarity": "ambiguous",
+    "positive_triggers": [
+      "REPLACE_ME — 正向触发意图"
+    ],
+    "negative_boundaries": [],
+    "false_trigger_risks": "REPLACE_ME — 可能的误触发情景"
+  },
+  "context_design": {
+    "progressive_disclosure": "partial",
+    "core_approach": "REPLACE_ME — 上下文与参考文件组织策略",
+    "unverified_assumptions": [],
+    "loading_layers": [
+      {
+        "layer": "entrypoint",
+        "path_or_pattern": "SKILL.md",
+        "role_summary": "REPLACE_ME — 入口层职责",
+        "load_timing": "always",
+        "trigger_condition": "REPLACE_ME — 何时加载或执行"
+      }
+    ]
+  },
+  "key_techniques": [
+    {
+      "title": "REPLACE_ME — 值得借鉴的技巧标题",
+      "category": "prompt_craft",
+      "why_it_works": "REPLACE_ME — 为什么有效",
+      "implementation": "REPLACE_ME — 具体落地做法",
+      "source_ref": "SKILL.md:1"
+    }
+  ],
+  "verdict_quadrant": "inconclusive",
+  "adoption_verdict": {
+    "recommendation": "caution",
+    "headline": "REPLACE_ME — 一句话诚实结论（证据不足勿标 adopt）",
+    "reasons": [
+      "REPLACE_ME — 主要判断依据"
+    ]
+  },
+  "workflow": {
+    "nodes": [
+      {
+        "id": "n1",
+        "label": "REPLACE_ME — 起始步骤",
+        "node_type": "start",
+        "source_ref": "SKILL.md:1"
+      }
+    ],
+    "edges": []
+  },
+  "state_model": {
+    "persistence_mechanism": "none",
+    "risk_notes": "REPLACE_ME — 状态持久化机制及遗忘/损坏风险"
+  },
+  "tools": [],
+  "key_locations": [
+    {
+      "role": "入口定义",
+      "file_path": "SKILL.md",
+      "line_start": 1,
+      "description": "REPLACE_ME — 关键位置说明"
+    }
+  ]
+}
