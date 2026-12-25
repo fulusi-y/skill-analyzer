@@ -82,20 +82,24 @@ python scripts/cli.py skip <project_id> --artifact system_model --reason "纯指
 python scripts/cli.py commit <project_id> --artifact review --file _draft_review.json
 ```
 
-### 阶段 6：实证评测、运行验证与生态冲突 (`evaluation` → `06_evaluation.json`)
+### 阶段 6：实证评测、可测性分级与增效结论 (`evaluation` → `06_evaluation.json`)
 *参考 [references/guide_evaluation.md](references/guide_evaluation.md)。*
-执行触发精度测试（`trigger_tests`）、Baseline vs Target 任务基准对比（`task_benchmarks`）、运行时验证（`runtime_validation`）与工作区同域冲突排查（`ecosystem`，先运行 `cli.py list --domain <domain>`）：
+先判定可测性档位（`testability.tier`：`self_contained` 可直测 / `partial_prompt_only` 仅测前置提示词与方案层，第三方平台调用预留 / `external_gated` 依赖外部授权不强跑）。对前两类优先完成真实同题对照并填入 `full_output`（`executed` 或 `partial_executed`，均须绑定 `kind=runtime` 证据），用 `record-run` 安全落盘运行记录并自动生成 `EV-Rn` 证据 ID（`commit` 会校验 `run_record` 路径安全且真实存在于 `runs/` 内），把第三方调用预留写进 `external_blockers` / `external_step_note`，并如实给出 `value_gain`（`significant_gain | modest_gain | neutral | regression | pending_external | unverified`）；再补齐触发精度测试（`trigger_tests`）与运行时验证（`runtime_validation`）。`ecosystem` 生态冲突排查为可选项，仅在工作区存在同域已分析项目时填写：
 ```bash
+# 保存实测输出至 runs/ 并自动追加登记 kind=runtime 证据：
+python scripts/cli.py record-run <project_id> --name case1-target --file _run_out.md --summary "一句话观察"
 python scripts/cli.py commit <project_id> --artifact evaluation --file _draft_evaluation.json
+# 选型主链完成，直接汇总生成终稿报告：
+python scripts/cli.py report <project_id>
 ```
 
-### 闭环改进与报告输出 (`approve` → `diff` → `verify` → `report`)
+### 可选改造链（仅当你决定留用并修改该 Skill 时执行：`approve` → `diff` → `verify`）
 *参考 [references/guide_improve_verify.md](references/guide_improve_verify.md)。*
 ```bash
 python scripts/cli.py approve <project_id> --note "用户已确认修复方案"
-# 仅编辑 source/working-copy/ 后执行对比与静态回归：
+# 仅编辑 source/working-copy/ 后执行对比与回归验证（如有修改后实测记录可用 --run-record 关联，否则标记为 static_only）：
 python scripts/cli.py diff <project_id>
-python scripts/cli.py verify <project_id>
-# 汇总生成 8 章节终稿报告：
+python scripts/cli.py verify <project_id> [--run-record runs/xxx.md]
+# 刷新终稿报告：
 python scripts/cli.py report <project_id>
 ```

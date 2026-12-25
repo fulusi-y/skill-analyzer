@@ -10,8 +10,7 @@
     "overall_verdict",
     "trigger_tests",
     "task_benchmarks",
-    "runtime_validation",
-    "ecosystem"
+    "runtime_validation"
   ],
   "properties": {
     "schema_version": { "type": "string", "minLength": 1 },
@@ -19,6 +18,20 @@
     "generated_at": { "type": "string", "minLength": 1 },
     "analysis_scope": { "type": "string", "minLength": 1 },
     "overall_verdict": { "type": "string", "minLength": 1 },
+    "value_gain": {
+      "description": "面向选型决策的实测增效结论（与裸模型对比）",
+      "enum": ["significant_gain", "modest_gain", "neutral", "regression", "pending_external", "unverified"]
+    },
+    "testability": {
+      "type": "object",
+      "required": ["tier", "tested_scope"],
+      "properties": {
+        "tier": { "enum": ["self_contained", "partial_prompt_only", "external_gated"] },
+        "tested_scope": { "type": "string", "minLength": 1 },
+        "external_blockers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "manual_checklist": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "trigger_tests": {
       "type": "array",
       "minItems": 1,
@@ -39,7 +52,7 @@
       "type": "object",
       "required": ["evaluation_mode", "cases"],
       "properties": {
-        "evaluation_mode": { "enum": ["simulated", "executed"] },
+        "evaluation_mode": { "enum": ["simulated", "partial_executed", "executed"] },
         "cases": {
           "type": "array",
           "minItems": 1,
@@ -50,6 +63,8 @@
               "case_id": { "type": "string", "minLength": 1 },
               "case_type": { "enum": ["happy_path", "ambiguous_input", "edge_failure", "trigger", "adversarial", "regression"] },
               "prompt": { "type": "string", "minLength": 1 },
+              "run_record": { "type": "string", "minLength": 1 },
+              "external_step_note": { "type": "string", "minLength": 1 },
               "baseline": {
                 "type": "object",
                 "required": ["turns", "est_tokens", "tool_calls", "trajectory_summary", "output_snippet"],
@@ -58,7 +73,8 @@
                   "est_tokens": { "type": "integer", "minimum": 0 },
                   "tool_calls": { "type": "integer", "minimum": 0 },
                   "trajectory_summary": { "type": "string", "minLength": 1 },
-                  "output_snippet": { "type": "string", "minLength": 1 }
+                  "output_snippet": { "type": "string", "minLength": 1 },
+                  "full_output": { "type": "string", "minLength": 1 }
                 }
               },
               "target": {
@@ -69,7 +85,8 @@
                   "est_tokens": { "type": "integer", "minimum": 0 },
                   "tool_calls": { "type": "integer", "minimum": 0 },
                   "trajectory_summary": { "type": "string", "minLength": 1 },
-                  "output_snippet": { "type": "string", "minLength": 1 }
+                  "output_snippet": { "type": "string", "minLength": 1 },
+                  "full_output": { "type": "string", "minLength": 1 }
                 }
               },
               "delta_analysis": { "type": "string", "minLength": 1 },

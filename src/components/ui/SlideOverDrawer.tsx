@@ -35,7 +35,7 @@ export function SlideOverDrawer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/30 backdrop-blur-[2px]"
           />
 
           <motion.div

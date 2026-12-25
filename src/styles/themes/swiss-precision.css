@@ -1,78 +1,70 @@
 /*
  * Theme 01: 瑞士精密 (Swiss Precision)
- * Mineral porcelain canvas with cobalt skylight bloom + crisp 28px dot lattice.
+ * Archival cool porcelain + architectural cobalt ink + whisper-quiet drafting rules.
  */
 
 :root[data-theme="precision"] {
   --ds-font-display: "Plus Jakarta Sans", "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --ds-font-body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --ds-radius-panel: 16px;
-  --ds-radius-control: 10px;
-  --ds-radius-inner: 7px;
+  --ds-radius-panel: 10px;
+  --ds-radius-control: 7px;
+  --ds-radius-inner: 5px;
 
-  --ds-canvas: #f4f6fb;
-  --ds-chrome: rgba(250, 251, 254, 0.78);
-  --ds-surface: rgba(255, 255, 255, 0.88);
+  --ds-canvas: #f5f6f8;
+  --ds-chrome: rgba(248, 249, 251, 0.88);
+  --ds-surface: #ffffff;
   --ds-surface-solid: #ffffff;
-  --ds-surface-subtle: rgba(239, 243, 250, 0.82);
-  --ds-surface-hover: rgba(231, 237, 248, 0.72);
-  --ds-code-bg: #f6f8fc;
+  --ds-surface-subtle: #edf0f4;
+  --ds-surface-hover: #e5e9f0;
+  --ds-code-bg: #f1f3f7;
 
-  --ds-ink: #0c1220;
-  --ds-ink-secondary: #334155;
-  --ds-ink-muted: #5e6c84;
-  --ds-ink-faint: #8c99ae;
+  --ds-ink: #111622;
+  --ds-ink-secondary: #374151;
+  --ds-ink-muted: #5c6678;
+  --ds-ink-faint: #8792a3;
 
-  --ds-border: rgba(12, 18, 32, 0.08);
-  --ds-border-subtle: rgba(12, 18, 32, 0.048);
-  --ds-border-strong: rgba(12, 18, 32, 0.14);
-  --ds-specular: rgba(255, 255, 255, 0.92);
+  --ds-border: rgba(17, 22, 34, 0.09);
+  --ds-border-subtle: rgba(17, 22, 34, 0.052);
+  --ds-border-strong: rgba(17, 22, 34, 0.17);
+  --ds-specular: rgba(255, 255, 255, 0.8);
 
-  --ds-brand: #1d5bff;
-  --ds-brand-hover: #1448d6;
-  --ds-brand-soft: rgba(29, 91, 255, 0.085);
-  --ds-brand-soft-strong: rgba(29, 91, 255, 0.15);
+  --ds-brand: #1b4fd6;
+  --ds-brand-hover: #143fb0;
+  --ds-brand-soft: rgba(27, 79, 214, 0.075);
+  --ds-brand-soft-strong: rgba(27, 79, 214, 0.13);
   --ds-brand-fg: #ffffff;
 
-  --ds-bloom-1: rgba(29, 91, 255, 0.095);
-  --ds-bloom-2: rgba(14, 165, 233, 0.075);
-  --ds-bloom-3: rgba(99, 102, 241, 0.05);
-  --ds-grid-dot: rgba(15, 23, 42, 0.068);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
-    0 4px 14px -4px rgba(29, 91, 255, 0.42);
+  --ds-guide-line: rgba(17, 22, 34, 0.038);
+  --ds-guide-mark: rgba(17, 22, 34, 0.16);
+  --ds-grain-opacity: 0.02;
 }
 
 :root.dark[data-theme="precision"] {
-  --ds-canvas: #070a11;
-  --ds-chrome: rgba(11, 15, 24, 0.78);
-  --ds-surface: rgba(17, 22, 34, 0.78);
-  --ds-surface-solid: #111622;
-  --ds-surface-subtle: rgba(24, 31, 47, 0.76);
-  --ds-surface-hover: rgba(33, 42, 62, 0.72);
-  --ds-code-bg: #0b0f19;
+  --ds-canvas: #0b0e13;
+  --ds-chrome: rgba(13, 16, 22, 0.88);
+  --ds-surface: #12161f;
+  --ds-surface-solid: #12161f;
+  --ds-surface-subtle: #191f2b;
+  --ds-surface-hover: #212838;
+  --ds-code-bg: #0e121a;
 
-  --ds-ink: #f1f5f9;
-  --ds-ink-secondary: #cbd5e1;
-  --ds-ink-muted: #93a1b7;
-  --ds-ink-faint: #64738b;
+  --ds-ink: #f1f3f7;
+  --ds-ink-secondary: #cbd2de;
+  --ds-ink-muted: #939eb2;
+  --ds-ink-faint: #626d82;
 
-  --ds-border: rgba(226, 232, 240, 0.085);
-  --ds-border-subtle: rgba(226, 232, 240, 0.048);
-  --ds-border-strong: rgba(226, 232, 240, 0.15);
-  --ds-specular: rgba(255, 255, 255, 0.06);
+  --ds-border: rgba(241, 243, 247, 0.09);
+  --ds-border-subtle: rgba(241, 243, 247, 0.05);
+  --ds-border-strong: rgba(241, 243, 247, 0.16);
+  --ds-specular: rgba(255, 255, 255, 0.045);
 
-  --ds-brand: #5b8cff;
-  --ds-brand-hover: #7ba3ff;
-  --ds-brand-soft: rgba(91, 140, 255, 0.14);
-  --ds-brand-soft-strong: rgba(91, 140, 255, 0.22);
-  --ds-brand-fg: #060911;
+  --ds-brand: #7098ff;
+  --ds-brand-hover: #8fadff;
+  --ds-brand-soft: rgba(112, 152, 255, 0.13);
+  --ds-brand-soft-strong: rgba(112, 152, 255, 0.21);
+  --ds-brand-fg: #090c12;
 
-  --ds-bloom-1: rgba(59, 130, 246, 0.15);
-  --ds-bloom-2: rgba(14, 165, 233, 0.085);
-  --ds-bloom-3: rgba(99, 102, 241, 0.09);
-  --ds-grid-dot: rgba(226, 232, 240, 0.06);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.28) inset,
-    0 6px 18px -6px rgba(91, 140, 255, 0.5);
+  --ds-guide-line: rgba(241, 243, 247, 0.034);
+  --ds-guide-mark: rgba(241, 243, 247, 0.14);
+  --ds-grain-opacity: 0.026;
 }

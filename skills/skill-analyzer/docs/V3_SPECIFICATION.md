@@ -1,4 +1,6 @@
-# Skill Analyzer v3.1 — 产品与工程规范
+# Skill Analyzer v3.1 — 产品与工程规范（历史归档）
+
+> **说明**：本文件为 v3.1 历史规范（含旧产物编号如 `11_verify.json`），已被 `v4.1` 取代。最新规范请以 [`../SKILL.md`](../SKILL.md) 和 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) 为准。
 
 ## 1. 产品定义
 

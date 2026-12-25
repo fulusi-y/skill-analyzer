@@ -1,78 +1,70 @@
 /*
  * Theme 03: 暗房工台 (Graphite Console)
- * Architectural titanium mist / deep carbon canvas + fine hairline blueprint grid + Outfit display.
+ * Titanium gallery mist / carbon studio slate + restrained architectural indigo + Outfit display.
  */
 
 :root[data-theme="console"] {
   --ds-font-display: "Outfit", "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --ds-font-body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --ds-radius-panel: 10px;
-  --ds-radius-control: 7px;
-  --ds-radius-inner: 5px;
+  --ds-radius-panel: 8px;
+  --ds-radius-control: 6px;
+  --ds-radius-inner: 4px;
 
-  --ds-canvas: #f2f3f7;
-  --ds-chrome: rgba(247, 248, 251, 0.8);
-  --ds-surface: rgba(255, 255, 255, 0.9);
-  --ds-surface-solid: #ffffff;
-  --ds-surface-subtle: rgba(235, 237, 244, 0.82);
-  --ds-surface-hover: rgba(226, 229, 239, 0.72);
-  --ds-code-bg: #f3f4f8;
+  --ds-canvas: #f2f3f5;
+  --ds-chrome: rgba(245, 246, 248, 0.88);
+  --ds-surface: #fbfbfc;
+  --ds-surface-solid: #fbfbfc;
+  --ds-surface-subtle: #e9ebef;
+  --ds-surface-hover: #e1e4ea;
+  --ds-code-bg: #eef0f4;
 
-  --ds-ink: #0f1116;
-  --ds-ink-secondary: #343946;
+  --ds-ink: #121419;
+  --ds-ink-secondary: #363b47;
   --ds-ink-muted: #5d6473;
-  --ds-ink-faint: #8a92a2;
+  --ds-ink-faint: #8a92a1;
 
-  --ds-border: rgba(15, 17, 22, 0.09);
-  --ds-border-subtle: rgba(15, 17, 22, 0.05);
-  --ds-border-strong: rgba(15, 17, 22, 0.16);
-  --ds-specular: rgba(255, 255, 255, 0.92);
+  --ds-border: rgba(18, 20, 25, 0.1);
+  --ds-border-subtle: rgba(18, 20, 25, 0.055);
+  --ds-border-strong: rgba(18, 20, 25, 0.18);
+  --ds-specular: rgba(255, 255, 255, 0.85);
 
-  --ds-brand: #4b46e5;
-  --ds-brand-hover: #3c37cc;
-  --ds-brand-soft: rgba(75, 70, 229, 0.085);
-  --ds-brand-soft-strong: rgba(75, 70, 229, 0.15);
+  --ds-brand: #3e3bc9;
+  --ds-brand-hover: #322fa6;
+  --ds-brand-soft: rgba(62, 59, 201, 0.075);
+  --ds-brand-soft-strong: rgba(62, 59, 201, 0.13);
   --ds-brand-fg: #ffffff;
 
-  --ds-bloom-1: rgba(75, 70, 229, 0.09);
-  --ds-bloom-2: rgba(124, 58, 237, 0.055);
-  --ds-bloom-3: rgba(56, 189, 248, 0.05);
-  --ds-grid-dot: rgba(15, 17, 22, 0.05);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
-    0 4px 14px -4px rgba(75, 70, 229, 0.4);
+  --ds-guide-line: rgba(18, 20, 25, 0.04);
+  --ds-guide-mark: rgba(18, 20, 25, 0.15);
+  --ds-grain-opacity: 0.02;
 }
 
 :root.dark[data-theme="console"] {
-  --ds-canvas: #07080b;
-  --ds-chrome: rgba(12, 14, 19, 0.8);
-  --ds-surface: rgba(17, 19, 26, 0.82);
-  --ds-surface-solid: #11131a;
-  --ds-surface-subtle: rgba(24, 27, 36, 0.8);
-  --ds-surface-hover: rgba(34, 38, 50, 0.76);
-  --ds-code-bg: #0c0e13;
+  --ds-canvas: #090a0d;
+  --ds-chrome: rgba(12, 14, 18, 0.88);
+  --ds-surface: #111319;
+  --ds-surface-solid: #111319;
+  --ds-surface-subtle: #181b24;
+  --ds-surface-hover: #212531;
+  --ds-code-bg: #0d0f14;
 
-  --ds-ink: #f3f4f6;
-  --ds-ink-secondary: #d1d5db;
-  --ds-ink-muted: #98a0ae;
-  --ds-ink-faint: #646c7a;
+  --ds-ink: #f2f3f5;
+  --ds-ink-secondary: #ced2da;
+  --ds-ink-muted: #969dab;
+  --ds-ink-faint: #646b79;
 
-  --ds-border: rgba(243, 244, 246, 0.09);
-  --ds-border-subtle: rgba(243, 244, 246, 0.05);
-  --ds-border-strong: rgba(243, 244, 246, 0.16);
-  --ds-specular: rgba(255, 255, 255, 0.055);
+  --ds-border: rgba(242, 243, 245, 0.095);
+  --ds-border-subtle: rgba(242, 243, 245, 0.052);
+  --ds-border-strong: rgba(242, 243, 245, 0.17);
+  --ds-specular: rgba(255, 255, 255, 0.045);
 
-  --ds-brand: #818cf8;
-  --ds-brand-hover: #a5b4fc;
-  --ds-brand-soft: rgba(129, 140, 248, 0.15);
-  --ds-brand-soft-strong: rgba(129, 140, 248, 0.24);
-  --ds-brand-fg: #090b12;
+  --ds-brand: #959dfb;
+  --ds-brand-hover: #b0b6fc;
+  --ds-brand-soft: rgba(149, 157, 251, 0.13);
+  --ds-brand-soft-strong: rgba(149, 157, 251, 0.21);
+  --ds-brand-fg: #0b0d14;
 
-  --ds-bloom-1: rgba(99, 102, 241, 0.13);
-  --ds-bloom-2: rgba(139, 92, 246, 0.08);
-  --ds-bloom-3: rgba(56, 189, 248, 0.06);
-  --ds-grid-dot: rgba(243, 244, 246, 0.045);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.26) inset,
-    0 6px 18px -6px rgba(129, 140, 248, 0.45);
+  --ds-guide-line: rgba(242, 243, 245, 0.036);
+  --ds-guide-mark: rgba(242, 243, 245, 0.14);
+  --ds-grain-opacity: 0.025;
 }

@@ -23,7 +23,7 @@ export const ANALYSIS_LEVEL_OPTIONS: AnalysisLevelOption[] = [
   {
     id: 'deep',
     label: 'deep',
-    summary: '5 项含实机验证',
-    description: '附带真实 CLI 运行轨迹与生态冲突检验',
+    summary: '5 项含实测验证',
+    description: '含真实或半程实测对照（外部授权型诚实预留）',
   },
 ];

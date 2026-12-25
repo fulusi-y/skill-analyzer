@@ -1,128 +1,120 @@
 /*
- * Design System Core Tokens (Atmospheric Studio Architecture)
+ * Design System Core Tokens (Curatorial Architectural Monograph)
  * -----------------------------------------------------------------------------
  * Material Hierarchy:
- *   Layer 0 --ds-canvas        : Atmospheric ground with radial skylight blooms
- *   Layer 1 --ds-chrome        : Translucent frosted rail & command header
- *   Layer 2 --ds-surface       : Elevated reading plane with specular top edge
- *   Layer 3 --ds-surface-subtle: Recessed quiet track / code well / detail fold
- * Accent (--ds-brand ramp) reserved strictly for active focus & primary actions.
+ *   Layer 0 --ds-canvas        : Archival open ground with tactile grain & hairline guides
+ *   Layer 1 --ds-chrome        : Whisper-quiet translucent header & catalog rail
+ *   Layer 2 --ds-surface       : Crisp reading/triage sheet (used sparingly, never nested)
+ *   Layer 3 --ds-surface-subtle: Soft tonal recess for code wells, inputs & hover states
+ * Color Discipline: 60-30-10 neutral paper/slate + single ink accent (--ds-brand).
  */
 
 :root {
-  /* Typography Voice */
+  /* Typography Voice (2+1 system: Display + Body + Mono Tabular) */
   --ds-font-display: "Plus Jakarta Sans", "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --ds-font-body: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ds-font-serif: "Source Serif 4", "Songti SC", "STSong", Georgia, serif;
   --ds-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Spatial Radius Scale (nested math: r_inner = r_outer - pad) */
-  --ds-radius-panel: 16px;
-  --ds-radius-control: 10px;
-  --ds-radius-inner: 7px;
+  /* Architectural Radius Scale (crisp, disciplined corners) */
+  --ds-radius-panel: 12px;
+  --ds-radius-control: 8px;
+  --ds-radius-inner: 6px;
 
   /* Default Atmosphere: Swiss Precision (Light) */
-  --ds-canvas: #f4f6fb;
-  --ds-chrome: rgba(250, 251, 254, 0.78);
-  --ds-surface: rgba(255, 255, 255, 0.88);
+  --ds-canvas: #f5f6f8;
+  --ds-chrome: rgba(248, 249, 251, 0.86);
+  --ds-surface: #ffffff;
   --ds-surface-solid: #ffffff;
-  --ds-surface-subtle: rgba(239, 243, 250, 0.82);
-  --ds-surface-hover: rgba(231, 237, 248, 0.72);
-  --ds-code-bg: #f6f8fc;
+  --ds-surface-subtle: #eef0f4;
+  --ds-surface-hover: #e8ebf0;
+  --ds-code-bg: #f1f3f6;
 
   /* Ink Hierarchy (WCAG AA tuned) */
-  --ds-ink: #0c1220;
-  --ds-ink-secondary: #334155;
-  --ds-ink-muted: #5e6c84;
-  --ds-ink-faint: #8c99ae;
+  --ds-ink: #111622;
+  --ds-ink-secondary: #374151;
+  --ds-ink-muted: #5c6678;
+  --ds-ink-faint: #8792a3;
 
-  /* Hairlines & Specular Edges */
-  --ds-border: rgba(12, 18, 32, 0.08);
-  --ds-border-subtle: rgba(12, 18, 32, 0.048);
-  --ds-border-strong: rgba(12, 18, 32, 0.14);
-  --ds-specular: rgba(255, 255, 255, 0.9);
+  /* Precision Hairlines */
+  --ds-border: rgba(17, 22, 34, 0.09);
+  --ds-border-subtle: rgba(17, 22, 34, 0.055);
+  --ds-border-strong: rgba(17, 22, 34, 0.16);
+  --ds-specular: rgba(255, 255, 255, 0.72);
 
-  /* Brand Tonal Ramp (Cobalt Blueprint) */
-  --ds-brand: #1d5bff;
-  --ds-brand-hover: #1448d6;
-  --ds-brand-soft: rgba(29, 91, 255, 0.085);
-  --ds-brand-soft-strong: rgba(29, 91, 255, 0.15);
+  /* Brand Ink Accent (Cobalt Blueprint — disciplined single accent) */
+  --ds-brand: #1b4fd6;
+  --ds-brand-hover: #143fb0;
+  --ds-brand-soft: rgba(27, 79, 214, 0.075);
+  --ds-brand-soft-strong: rgba(27, 79, 214, 0.13);
   --ds-brand-fg: #ffffff;
 
-  /* Ambient Lighting Blooms (subtle, tasteful depth — never neon slop) */
-  --ds-bloom-1: rgba(29, 91, 255, 0.09);
-  --ds-bloom-2: rgba(14, 165, 233, 0.07);
-  --ds-bloom-3: rgba(99, 102, 241, 0.055);
-  --ds-grid-dot: rgba(15, 23, 42, 0.065);
-  --ds-grid-size: 28px;
+  /* Tactile Architectural Backdrop Tokens */
+  --ds-guide-line: rgba(17, 22, 34, 0.042);
+  --ds-guide-mark: rgba(17, 22, 34, 0.16);
+  --ds-grain-opacity: 0.022;
 
   /* Strict Semantic Status Tokens */
-  --ds-success: #0d8a55;
-  --ds-success-soft: rgba(13, 138, 85, 0.09);
-  --ds-warning: #c26a06;
-  --ds-warning-soft: rgba(194, 106, 6, 0.1);
-  --ds-danger: #d92d3a;
-  --ds-danger-soft: rgba(217, 45, 58, 0.09);
+  --ds-success: #0e7a4d;
+  --ds-success-soft: rgba(14, 122, 77, 0.085);
+  --ds-warning: #b45d09;
+  --ds-warning-soft: rgba(180, 93, 9, 0.09);
+  --ds-danger: #c42836;
+  --ds-danger-soft: rgba(196, 40, 54, 0.085);
 
-  /* Layered Ambient Elevation (Light) */
+  /* Neutral Architectural Elevation (zero colored glows) */
   --ds-shadow-panel:
-    0 1px 0 0 var(--ds-specular) inset,
-    0 1px 2px rgba(12, 18, 32, 0.03),
-    0 8px 24px -12px rgba(12, 18, 32, 0.06);
+    0 1px 2px rgba(17, 22, 34, 0.03),
+    0 10px 30px -18px rgba(17, 22, 34, 0.08);
   --ds-shadow-float:
-    0 1px 0 0 var(--ds-specular) inset,
-    0 12px 40px -12px rgba(12, 18, 32, 0.14),
-    0 2px 8px rgba(12, 18, 32, 0.06);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
-    0 4px 14px -4px rgba(29, 91, 255, 0.42);
+    0 16px 48px -12px rgba(17, 22, 34, 0.18),
+    0 2px 6px rgba(17, 22, 34, 0.05);
+  --ds-shadow-brand: 0 1px 2px rgba(17, 22, 34, 0.14);
 }
 
 :root.dark {
-  --ds-canvas: #070a11;
-  --ds-chrome: rgba(11, 15, 24, 0.78);
-  --ds-surface: rgba(17, 22, 34, 0.78);
-  --ds-surface-solid: #111622;
-  --ds-surface-subtle: rgba(24, 31, 47, 0.76);
-  --ds-surface-hover: rgba(33, 42, 62, 0.72);
-  --ds-code-bg: #0b0f19;
+  --ds-canvas: #0c0e13;
+  --ds-chrome: rgba(14, 17, 23, 0.86);
+  --ds-surface: #131720;
+  --ds-surface-solid: #131720;
+  --ds-surface-subtle: #1b202c;
+  --ds-surface-hover: #222837;
+  --ds-code-bg: #0f1219;
 
-  --ds-ink: #f1f5f9;
-  --ds-ink-secondary: #cbd5e1;
-  --ds-ink-muted: #93a1b7;
-  --ds-ink-faint: #64738b;
+  --ds-ink: #f1f3f7;
+  --ds-ink-secondary: #cbd2de;
+  --ds-ink-muted: #939eb2;
+  --ds-ink-faint: #626d82;
 
-  --ds-border: rgba(226, 232, 240, 0.085);
-  --ds-border-subtle: rgba(226, 232, 240, 0.048);
-  --ds-border-strong: rgba(226, 232, 240, 0.15);
-  --ds-specular: rgba(255, 255, 255, 0.06);
+  --ds-border: rgba(241, 243, 247, 0.09);
+  --ds-border-subtle: rgba(241, 243, 247, 0.05);
+  --ds-border-strong: rgba(241, 243, 247, 0.16);
+  --ds-specular: rgba(255, 255, 255, 0.04);
 
-  --ds-brand: #5b8cff;
-  --ds-brand-hover: #7ba3ff;
-  --ds-brand-soft: rgba(91, 140, 255, 0.14);
-  --ds-brand-soft-strong: rgba(91, 140, 255, 0.22);
-  --ds-brand-fg: #060911;
+  --ds-brand: #7098ff;
+  --ds-brand-hover: #8fadff;
+  --ds-brand-soft: rgba(112, 152, 255, 0.13);
+  --ds-brand-soft-strong: rgba(112, 152, 255, 0.21);
+  --ds-brand-fg: #090c12;
 
-  --ds-bloom-1: rgba(59, 130, 246, 0.14);
-  --ds-bloom-2: rgba(14, 165, 233, 0.08);
-  --ds-bloom-3: rgba(99, 102, 241, 0.09);
-  --ds-grid-dot: rgba(226, 232, 240, 0.06);
+  --ds-guide-line: rgba(241, 243, 247, 0.036);
+  --ds-guide-mark: rgba(241, 243, 247, 0.14);
+  --ds-grain-opacity: 0.028;
 
-  --ds-success: #34d399;
-  --ds-success-soft: rgba(52, 211, 153, 0.13);
-  --ds-warning: #fbbf24;
-  --ds-warning-soft: rgba(251, 191, 36, 0.14);
-  --ds-danger: #fb7185;
-  --ds-danger-soft: rgba(251, 113, 133, 0.14);
+  --ds-success: #45d19b;
+  --ds-success-soft: rgba(69, 209, 155, 0.12);
+  --ds-warning: #f5b942;
+  --ds-warning-soft: rgba(245, 185, 66, 0.12);
+  --ds-danger: #f47280;
+  --ds-danger-soft: rgba(244, 114, 128, 0.12);
 
   --ds-shadow-panel:
     0 1px 0 0 var(--ds-specular) inset,
-    0 12px 32px -16px rgba(0, 0, 0, 0.55);
+    0 16px 36px -20px rgba(0, 0, 0, 0.6);
   --ds-shadow-float:
     0 1px 0 0 var(--ds-specular) inset,
-    0 24px 64px -16px rgba(0, 0, 0, 0.72);
-  --ds-shadow-brand:
-    0 1px 0 0 rgba(255, 255, 255, 0.28) inset,
-    0 6px 18px -6px rgba(91, 140, 255, 0.5);
+    0 24px 64px -16px rgba(0, 0, 0, 0.78);
+  --ds-shadow-brand: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {

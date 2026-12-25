@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """
-Python API & Static Bridge for Skill Analyzer Workbench.
-Reuses skills/skill-analyzer/scripts/core.py directly without duplicating logic.
-In development, runs alongside Vite (/api proxied from :3000 to :8765).
-In production/standalone mode, serves built React assets (--static-dir dist) + /api/*.
+Read-only API & Static Bridge for Skill Analyzer Showcase.
+Serves synced artifacts from ./.skill-analyzer-workspace/ (written by your local Agent).
+No import mutations, no subprocess execution, no server-side LLM calls.
 """
 
 import argparse
 import json
 import mimetypes
-import subprocess
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,9 +21,6 @@ if not SKILL_SCRIPTS.exists():
 
 sys.path.insert(0, str(SKILL_SCRIPTS))
 from core import ARTIFACT_MAP, compute_dir_hash, read_json, resolve_workspace  # noqa: E402
-
-CLI_PATH = SKILL_SCRIPTS / "cli.py"
-MAX_BODY_BYTES = 1024 * 1024
 
 
 def _valid_project_id(project_id: str) -> bool:
@@ -66,36 +61,20 @@ def _read_runs(project_dir: Path) -> List[Dict[str, Any]]:
     for fpath in sorted(runs_dir.rglob("*")):
         if fpath.is_symlink() or not fpath.is_file():
             continue
-        rel = fpath.relative_to(project_dir).as_posix()
-        size = fpath.stat().st_size
+        resolved = fpath.resolve()
+        if not resolved.is_relative_to(runs_dir):
+            continue
+        rel = resolved.relative_to(project_dir).as_posix()
+        size = resolved.stat().st_size
         preview = ""
         if size <= 128 * 1024:
-            preview = fpath.read_text(encoding="utf-8", errors="ignore")
+            preview = resolved.read_text(encoding="utf-8", errors="ignore")
         records.append({
             "path": rel,
             "size_bytes": size,
             "preview": preview,
         })
     return records
-
-
-def _run_cli(workspace_dir: Path, args: List[str]) -> Dict[str, Any]:
-    cmd = [sys.executable, str(CLI_PATH), *args, "--workspace", str(workspace_dir)]
-    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120)
-    stdout = proc.stdout.strip()
-    stderr = proc.stderr.strip()
-    parsed: Any = None
-    if stdout:
-        try:
-            parsed = json.loads(stdout)
-        except json.JSONDecodeError:
-            parsed = {"raw": stdout}
-    return {
-        "returncode": proc.returncode,
-        "data": parsed,
-        "stdout": stdout,
-        "stderr": stderr,
-    }
 
 
 def make_handler(workspace_dir: Path, static_dir: Optional[Path]):
@@ -114,16 +93,6 @@ def make_handler(workspace_dir: Path, static_dir: Optional[Path]):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
-
-        def _read_json_body(self) -> Dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0") or "0")
-            if length <= 0 or length > MAX_BODY_BYTES:
-                raise ValueError("Invalid request body length")
-            raw = self.rfile.read(length)
-            data = json.loads(raw.decode("utf-8"))
-            if not isinstance(data, dict):
-                raise ValueError("JSON body must be an object")
-            return data
 
         def _serve_static(self, req_path: str) -> bool:
             if not static_resolved:
@@ -149,7 +118,7 @@ def make_handler(workspace_dir: Path, static_dir: Optional[Path]):
             path = parsed.path
 
             if path == "/api/health":
-                self._send_json({"ok": True, "workspace": str(workspace_dir)})
+                self._send_json({"ok": True, "mode": "read_only", "workspace": str(workspace_dir)})
                 return
 
             if path == "/api/workspace":
@@ -174,7 +143,11 @@ def make_handler(workspace_dir: Path, static_dir: Optional[Path]):
                 qs = urllib.parse.parse_qs(parsed.query)
                 rel_path = qs.get("path", [""])[0]
                 snap_dir = (pdir / "source" / "snapshot").resolve()
-                target = (snap_dir / rel_path).resolve()
+                candidate = snap_dir / rel_path
+                if candidate.is_symlink():
+                    self._send_json({"error": "Invalid source file"}, 404)
+                    return
+                target = candidate.resolve()
                 if target == snap_dir or not target.is_relative_to(snap_dir) or not target.is_file():
                     self._send_json({"error": "Invalid or missing source file"}, 404)
                     return
@@ -228,83 +201,11 @@ def make_handler(workspace_dir: Path, static_dir: Optional[Path]):
 
             self._send_json({"error": "Not found"}, 404)
 
-        def do_POST(self) -> None:
-            parsed = urllib.parse.urlparse(self.path)
-            path = parsed.path
-
-            try:
-                body = self._read_json_body() if int(self.headers.get("Content-Length", "0") or "0") > 0 else {}
-            except (ValueError, json.JSONDecodeError) as exc:
-                self._send_json({"error": str(exc)}, 400)
-                return
-
-            if path == "/api/projects/init":
-                source = str(body.get("source") or "").strip()
-                level = str(body.get("level") or "standard").strip()
-                if not source:
-                    self._send_json({"error": "source 不能为空"}, 400)
-                    return
-                if level not in {"quick", "standard", "deep"}:
-                    self._send_json({"error": "level 必须是 quick / standard / deep"}, 400)
-                    return
-                try:
-                    res = _run_cli(workspace_dir, ["init", source, "--level", level])
-                except subprocess.TimeoutExpired:
-                    self._send_json({"error": "导入超时（请检查路径或网络）"}, 504)
-                    return
-                if res["returncode"] != 0:
-                    self._send_json({"error": res["stderr"] or res["stdout"] or "导入失败"}, 400)
-                    return
-                self._send_json(res["data"] or {"status": "ok"}, 201)
-                return
-
-            if path.startswith("/api/project/") and path.endswith("/inventory"):
-                project_id = path[len("/api/project/") : -len("/inventory")].strip("/")
-                if not _resolve_project_dir(workspace_dir, project_id):
-                    self._send_json({"error": "Project not found"}, 404)
-                    return
-                res = _run_cli(workspace_dir, ["inventory", project_id])
-                if res["returncode"] != 0:
-                    self._send_json({"error": res["stderr"] or res["stdout"]}, 400)
-                    return
-                self._send_json(res["data"] or {"status": "ok"})
-                return
-
-            if path.startswith("/api/project/") and path.endswith("/report"):
-                project_id = path[len("/api/project/") : -len("/report")].strip("/")
-                if not _resolve_project_dir(workspace_dir, project_id):
-                    self._send_json({"error": "Project not found"}, 404)
-                    return
-                args = ["report", project_id]
-                if body.get("draft"):
-                    args.append("--draft")
-                res = _run_cli(workspace_dir, args)
-                if res["returncode"] != 0:
-                    self._send_json({"error": res["data"] or res["stderr"] or res["stdout"]}, 400)
-                    return
-                self._send_json(res["data"] or {"status": "ok"})
-                return
-
-            if path.startswith("/api/project/") and path.endswith("/approve"):
-                project_id = path[len("/api/project/") : -len("/approve")].strip("/")
-                if not _resolve_project_dir(workspace_dir, project_id):
-                    self._send_json({"error": "Project not found"}, 404)
-                    return
-                note = str(body.get("note") or "approved via workbench").strip()
-                res = _run_cli(workspace_dir, ["approve", project_id, "--note", note])
-                if res["returncode"] != 0:
-                    self._send_json({"error": res["stderr"] or res["stdout"]}, 400)
-                    return
-                self._send_json(res["data"] or {"status": "ok"})
-                return
-
-            self._send_json({"error": "Not found"}, 404)
-
     return WorkbenchHandler
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Skill Analyzer Workbench Python API Server")
+    parser = argparse.ArgumentParser(description="Skill Analyzer Read-Only Showcase Server")
     parser.add_argument("--workspace", help="Path to .skill-analyzer-workspace")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
@@ -314,7 +215,7 @@ def main() -> None:
     ws = resolve_workspace(args.workspace)
     static_dir = Path(args.static_dir).resolve() if args.static_dir else None
     server = ThreadingHTTPServer((args.host, args.port), make_handler(ws, static_dir))
-    print(f"[Skill Analyzer Python API] http://{args.host}:{args.port} (workspace: {ws})", flush=True)
+    print(f"[Skill Analyzer Read-Only Showcase] http://{args.host}:{args.port} (workspace: {ws})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

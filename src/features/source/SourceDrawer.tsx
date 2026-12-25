@@ -103,7 +103,7 @@ export function SourceDrawer({ projectId, target, onClose }: SourceDrawerProps) 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-black/30 backdrop-blur-[2px]"
             onClick={onClose}
             aria-hidden="true"
           />

@@ -10,7 +10,7 @@ export type FileRole =
   | 'test'
   | 'other';
 
-export type TabId = 'decision' | 'guide' | 'audit' | 'files';
+export type TabId = 'decision' | 'cases' | 'guide' | 'audit' | 'files';
 export type GuideSubView = 'breakdown' | 'crafts' | 'skillmd' | 'diagrams';
 export type RiskSubView = 'issues' | 'permissions' | 'evals' | 'report';
 export type VisualThemeId = 'precision' | 'editorial' | 'console';
@@ -56,6 +56,10 @@ export interface ProjectIndexEntry {
     p0_issues?: number;
     p1_issues?: number;
     verdict_quadrant?: string;
+    recommendation?: 'adopt' | 'caution' | 'hold' | string | null;
+    testability_tier?: TestabilityTier | null;
+    evaluation_mode?: EvaluationMode | null;
+    value_gain?: ValueGain | null;
   };
 }
 
@@ -348,8 +352,25 @@ export interface ReviewArtifact {
   }>;
 }
 
+export type TestabilityTier = 'self_contained' | 'partial_prompt_only' | 'external_gated';
+export type EvaluationMode = 'simulated' | 'partial_executed' | 'executed';
+export type ValueGain =
+  | 'significant_gain'
+  | 'modest_gain'
+  | 'neutral'
+  | 'regression'
+  | 'pending_external'
+  | 'unverified';
+
 export interface EvaluationArtifact {
   overall_verdict: string;
+  value_gain?: ValueGain;
+  testability?: {
+    tier: TestabilityTier;
+    tested_scope: string;
+    external_blockers?: string[];
+    manual_checklist?: string[];
+  };
   trigger_tests: Array<{
     case_id: string;
     prompt: string;
@@ -359,17 +380,20 @@ export interface EvaluationArtifact {
     evidence_ids: string[];
   }>;
   task_benchmarks: {
-    evaluation_mode: 'simulated' | 'executed';
+    evaluation_mode: EvaluationMode;
     cases: Array<{
       case_id: string;
       case_type: 'happy_path' | 'ambiguous_input' | 'edge_failure' | 'trigger' | 'adversarial' | 'regression';
       prompt: string;
+      run_record?: string;
+      external_step_note?: string;
       baseline: {
         turns: number;
         est_tokens: number;
         tool_calls: number;
         trajectory_summary: string;
         output_snippet: string;
+        full_output?: string;
       };
       target: {
         turns: number;
@@ -377,6 +401,7 @@ export interface EvaluationArtifact {
         tool_calls: number;
         trajectory_summary: string;
         output_snippet: string;
+        full_output?: string;
       };
       delta_analysis: string;
       evidence_ids: string[];
@@ -404,7 +429,7 @@ export interface EvaluationArtifact {
       evidence_ids: string[];
     }>;
   };
-  ecosystem: {
+  ecosystem?: {
     compared_projects: string[];
     conflicts: Array<{
       target_project: string;

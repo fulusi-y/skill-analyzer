@@ -8,7 +8,7 @@ import {
   FolderOpen,
   Moon,
   Palette,
-  Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Sun,
@@ -48,7 +48,7 @@ interface CommandPaletteProps {
   onSelectEvidence: (evidenceId: string) => void;
   onToggleDark: () => void;
   onSetTheme: (theme: VisualThemeId) => void;
-  onOpenImport: () => void;
+  onRefreshWorkspace: () => void;
 }
 
 export function CommandPalette({
@@ -64,7 +64,7 @@ export function CommandPalette({
   onSelectEvidence,
   onToggleDark,
   onSetTheme,
-  onOpenImport,
+  onRefreshWorkspace,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -201,14 +201,14 @@ export function CommandPalette({
 
     out.push(
       {
-        id: 'act-import',
+        id: 'act-refresh',
         group: '快捷操作',
-        title: '导入新的 Skill 至工作区',
-        subtitle: '本地目录 / .zip / Git URL',
-        icon: <Plus className="h-3.5 w-3.5" />,
+        title: '刷新同步工作区档案',
+        subtitle: workspace?.workspace_display || './.skill-analyzer-workspace',
+        icon: <RefreshCw className="h-3.5 w-3.5" />,
         onSelect: () => {
           onClose();
-          onOpenImport();
+          onRefreshWorkspace();
         },
       },
       {
@@ -242,7 +242,7 @@ export function CommandPalette({
     dark,
     onClose,
     onNavigateTab,
-    onOpenImport,
+    onRefreshWorkspace,
     onOpenSkillReader,
     onOpenSource,
     onSelectEvidence,
@@ -327,7 +327,7 @@ export function CommandPalette({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-black/30 backdrop-blur-[2px]"
             aria-hidden="true"
           />
 

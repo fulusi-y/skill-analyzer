@@ -193,11 +193,7 @@ export function SystemBlueprintTab({
   return (
     <div className="space-y-3.5 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="图谱模式"
-          className="inline-flex items-center gap-0.5 rounded-control bg-surface-subtle p-1"
-        >
+        <div role="tablist" aria-label="图谱模式" className="flex items-center gap-5">
           {modeTabs.map(({ id, label, available }) => {
             const active = mode === id;
             return (
@@ -207,22 +203,22 @@ export function SystemBlueprintTab({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setMode(id)}
-                className={`relative whitespace-nowrap rounded-inner px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`relative whitespace-nowrap pb-1 text-xs transition-colors ${
                   active
-                    ? 'text-ink'
+                    ? 'font-semibold text-ink'
                     : available
-                      ? 'text-ink-muted hover:text-ink'
+                      ? 'font-medium text-ink-muted hover:text-ink'
                       : 'text-ink-faint'
                 }`}
               >
+                <span>{label}</span>
                 {active && (
                   <motion.span
                     layoutId="canvasModeIndicator"
                     transition={SPRING_UI}
-                    className="absolute inset-0 rounded-inner bg-surface-solid shadow-xs"
+                    className="absolute right-0 bottom-0 left-0 h-[1.5px] bg-ink"
                   />
                 )}
-                <span className="relative z-10">{label}</span>
               </button>
             );
           })}

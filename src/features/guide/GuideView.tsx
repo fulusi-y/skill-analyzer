@@ -49,15 +49,6 @@ const NODE_TYPE_LABELS: Record<string, string> = {
   end: '输出完成',
 };
 
-const NODE_TYPE_DOT: Record<string, string> = {
-  start: 'bg-brand',
-  step: 'bg-ink-muted',
-  decision: 'bg-warn',
-  tool_call: 'bg-brand',
-  human_gate: 'bg-err',
-  end: 'bg-ok',
-};
-
 export function GuideView({
   project,
   subView,
@@ -264,13 +255,10 @@ export function GuideView({
   const metaEntries = Object.entries(parsedSkill.meta).filter(([, v]) => v);
 
   return (
-    <div className={subView === 'diagrams' ? 'space-y-4 pb-6' : 'space-y-6 pb-8'}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="流程与用法子视图"
-          className="inline-flex flex-wrap gap-0.5 rounded-control bg-surface-subtle p-1"
-        >
+    <div className={subView === 'diagrams' ? 'space-y-5 pb-6' : 'space-y-8 pb-8'}>
+      {/* Quiet underline sub-navigation — replaces repetitive gray pill boxes */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle pb-3">
+        <div role="tablist" aria-label="流程与用法子视图" className="flex flex-wrap gap-6">
           {subTabs.map(({ id, label, icon: Icon }) => {
             const active = subView === id;
             return (
@@ -280,19 +268,21 @@ export function GuideView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSubViewChange(id)}
-                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-inner px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap pb-1 text-xs transition-colors ${
+                  active
+                    ? 'font-semibold text-ink'
+                    : 'font-medium text-ink-muted hover:text-ink'
                 }`}
               >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{label}</span>
                 {active && (
                   <motion.span
-                    layoutId="guideSubviewPill"
+                    layoutId="guideSubviewLine"
                     transition={SPRING_UI}
-                    className="absolute inset-0 rounded-inner bg-surface-solid shadow-xs"
+                    className="absolute right-0 -bottom-[13px] left-0 h-[1.5px] bg-brand"
                   />
                 )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
-                <span className="relative z-10">{label}</span>
               </button>
             );
           })}
@@ -302,7 +292,7 @@ export function GuideView({
           <button
             type="button"
             onClick={() => onOpenSource({ path: entryPath })}
-            className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-brand hover:underline"
+            className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-ink-muted transition-colors hover:text-brand"
           >
             <span>{entryPath}</span>
             <ArrowUpRight className="h-3 w-3" />
@@ -311,11 +301,11 @@ export function GuideView({
       </div>
 
       <AnimatePresence mode="wait">
-        {/* 1. 核心流程 — 面向普通使用者的白话步骤与适用场景 */}
+        {/* 1. 核心流程 — Asymmetric Chapter Walkthrough + Sticky Side Companion */}
         {subView === 'breakdown' && (
-          <motion.div key="guide-flow" {...VIEW_TRANSITION} className="space-y-8">
+          <motion.div key="guide-flow" {...VIEW_TRANSITION} className="space-y-12">
             {!mc && userGuide.simpleFlow.length === 0 ? (
-              <div className="ds-panel border-dashed p-10 text-center text-sm text-ink-muted">
+              <div className="rounded-panel border border-dashed border-line-strong p-12 text-center text-sm text-ink-muted">
                 当前项目尚未整理流程说明，可先切换至
                 <button
                   type="button"
@@ -328,117 +318,127 @@ export function GuideView({
               </div>
             ) : (
               <>
-                {/* 白话流程总览 */}
-                <section className="ds-panel px-6 py-7 sm:px-8">
-                  <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="grid items-start gap-12 lg:grid-cols-12">
+                  {/* Left Chapter Reading Flow */}
+                  <section className="lg:col-span-7">
                     <div>
-                      <h2 className="font-display text-lg font-bold tracking-tight text-ink">
-                        从开始到拿到结果，只需要这 {userGuide.simpleFlow.length} 步
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
+                        从开始到拿到结果，只需 {userGuide.simpleFlow.length} 步
                       </h2>
-                      <p className="mt-1 text-xs text-ink-muted">
-                        这里先用日常语言讲清楚每一步在做什么；如果你是开发者，可在下方展开细枝末节和源码位置。
+                      <p className="mt-2 max-w-xl text-xs leading-relaxed text-ink-muted">
+                        用日常语言讲清楚每一步在做什么；如需核对源码与分支条件，可在底部展开开发者视图。
                       </p>
                     </div>
-                  </div>
 
-                  <ol className="mt-6 space-y-0 divide-y divide-line-subtle">
-                    {userGuide.simpleFlow.map((step, idx) => (
-                      <li key={`${idx}-${step.title}`} className="flex gap-4 py-4 first:pt-1 last:pb-1">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft font-mono text-xs font-semibold tabular-nums text-brand">
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0 flex-1 pt-0.5">
-                          <div className="text-sm font-semibold text-ink">{step.title}</div>
-                          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                            {step.description}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                {/* 适合做什么 / 不适合做什么 */}
-                <section className="grid gap-6 md:grid-cols-2">
-                  <div className="ds-panel p-6">
-                    <h3 className="text-sm font-semibold text-ink">这些事适合找它</h3>
-                    <ul className="mt-3.5 space-y-2 text-xs leading-relaxed text-ink-secondary">
-                      {userGuide.bestFor.length > 0 ? (
-                        userGuide.bestFor.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="text-ink-faint">暂未整理适用场景。</li>
-                      )}
-                    </ul>
-                  </div>
-
-                  <div className="ds-panel p-6">
-                    <h3 className="text-sm font-semibold text-ink">这些事别找它</h3>
-                    <ul className="mt-3.5 space-y-2 text-xs leading-relaxed text-ink-muted">
-                      {userGuide.notFor.length > 0 ? (
-                        userGuide.notFor.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" />
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="text-ink-faint">说明中未明确列出限制范围。</li>
-                      )}
-                    </ul>
-                  </div>
-                </section>
-
-                {/* 常见提问示例 */}
-                {userGuide.examplePrompts.length > 0 && (
-                  <section className="ds-panel p-6">
-                    <h3 className="text-sm font-semibold text-ink">可以直接复制这些话发给它</h3>
-                    <div className="mt-3.5 space-y-2">
-                      {userGuide.examplePrompts.map((prompt, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start justify-between gap-3 rounded-control border border-line bg-surface-subtle/60 px-4 py-3 text-xs"
+                    <ol className="mt-8 divide-y divide-line">
+                      {userGuide.simpleFlow.map((step, idx) => (
+                        <li
+                          key={`${idx}-${step.title}`}
+                          className="flex gap-6 py-6 first:pt-2 last:pb-2"
                         >
-                          <span className="min-w-0 flex-1 leading-relaxed text-ink">
-                            “{prompt}”
+                          <span className="w-9 shrink-0 font-mono text-2xl font-light tabular-nums text-brand/80">
+                            {String(idx + 1).padStart(2, '0')}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPrompt(prompt)}
-                            aria-label="复制示例"
-                            className="shrink-0 rounded p-1 text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
-                          >
-                            {copiedPrompt === prompt ? (
-                              <Check className="h-3.5 w-3.5 text-ok" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </div>
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <h3 className="text-[15px] font-semibold text-ink">{step.title}</h3>
+                            <p className="mt-2 text-[13px] leading-[1.8] text-ink-secondary">
+                              {step.description}
+                            </p>
+                          </div>
+                        </li>
                       ))}
-                    </div>
+                    </ol>
                   </section>
-                )}
 
-                {/* 可选展开：开发视角的完整步骤节点走读 */}
+                  {/* Right Sticky Editorial Margin — Best For / Not For / Prompts */}
+                  <aside className="space-y-9 border-t border-line pt-8 lg:sticky lg:top-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+                    <div className="space-y-6">
+                      <div>
+                        <h3 className="text-xs font-semibold tracking-wide text-ok">
+                          这些事适合找它
+                        </h3>
+                        <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-ink-secondary">
+                          {userGuide.bestFor.length > 0 ? (
+                            userGuide.bestFor.map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span className="font-mono text-ok" aria-hidden="true">
+                                  +
+                                </span>
+                                <span>{item}</span>
+                              </li>
+                            ))
+                          ) : (
+                            <li className="text-ink-faint">暂未整理适用场景。</li>
+                          )}
+                        </ul>
+                      </div>
+
+                      <div className="border-t border-line-subtle pt-6">
+                        <h3 className="text-xs font-semibold tracking-wide text-ink-muted">
+                          这些事别找它
+                        </h3>
+                        <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-ink-muted">
+                          {userGuide.notFor.length > 0 ? (
+                            userGuide.notFor.map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span className="font-mono text-ink-faint" aria-hidden="true">
+                                  −
+                                </span>
+                                <span>{item}</span>
+                              </li>
+                            ))
+                          ) : (
+                            <li className="text-ink-faint">说明中未明确列出限制范围。</li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {userGuide.examplePrompts.length > 0 && (
+                      <div className="border-t border-line pt-6">
+                        <h3 className="text-xs font-semibold text-ink">直接复制发给它</h3>
+                        <div className="mt-3 divide-y divide-line-subtle">
+                          {userGuide.examplePrompts.map((prompt, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-0 text-xs"
+                            >
+                              <p className="min-w-0 flex-1 font-serif-accent text-[14px] leading-relaxed text-ink">
+                                “{prompt}”
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPrompt(prompt)}
+                                aria-label="复制示例"
+                                className="shrink-0 rounded p-1 text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
+                              >
+                                {copiedPrompt === prompt ? (
+                                  <Check className="h-3.5 w-3.5 text-ok" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </aside>
+                </div>
+
+                {/* Expandable Developer Detail Ledger */}
                 {workflowNodes.length > 0 && (
-                  <section className="overflow-hidden rounded-panel border border-line bg-surface/60">
+                  <section className="border-t border-line pt-2">
                     <button
                       type="button"
                       onClick={() => setShowTechWorkflow((prev) => !prev)}
-                      className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left text-xs text-ink-secondary transition-colors hover:bg-surface-hover/60 hover:text-ink"
+                      className="flex w-full items-center justify-between gap-3 py-3 text-left text-xs text-ink-secondary transition-colors hover:text-ink"
                     >
                       <span>
-                        <strong className="font-medium text-ink">
+                        <strong className="font-semibold text-ink">
                           开发者详情：完整内部执行步骤（{workflowNodes.length} 个节点）
                         </strong>
-                        <span className="ml-2 text-ink-muted">
-                          含分支条件、前置来源与源码位置
-                        </span>
+                        <span className="ml-2 text-ink-muted">含分支条件、前置来源与源码位置</span>
                       </span>
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 text-ink-faint transition-transform duration-200 ${
@@ -454,146 +454,139 @@ export function GuideView({
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
                           transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                          className="overflow-hidden border-t border-line"
+                          className="overflow-hidden"
                         >
-                          <div className="flex gap-1 overflow-x-auto border-b border-line bg-surface-subtle/50 p-2">
-                            {workflowNodes.map((node, idx) => {
-                              const active = idx === activeStepIdx;
-                              return (
-                                <button
-                                  key={node.id}
-                                  type="button"
-                                  onClick={() => setActiveStepIdx(idx)}
-                                  className={`relative flex shrink-0 items-center gap-2 rounded-inner px-3 py-2 text-left text-xs transition-colors ${
-                                    active ? 'text-ink' : 'text-ink-muted hover:text-ink'
-                                  }`}
-                                >
-                                  {active && (
-                                    <motion.span
-                                      layoutId="guideActiveStep"
-                                      transition={SPRING_UI}
-                                      className="absolute inset-0 rounded-inner border border-line bg-surface-solid shadow-xs"
-                                    />
-                                  )}
-                                  <span className="relative z-10 font-mono text-[10px] tabular-nums text-ink-faint">
-                                    {String(idx + 1).padStart(2, '0')}
-                                  </span>
-                                  <span
-                                    className={`relative z-10 h-1.5 w-1.5 rounded-full ${
-                                      NODE_TYPE_DOT[node.node_type] || 'bg-ink-faint'
+                          <div className="ds-sheet mt-2 overflow-hidden">
+                            <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2">
+                              {workflowNodes.map((node, idx) => {
+                                const active = idx === activeStepIdx;
+                                return (
+                                  <button
+                                    key={node.id}
+                                    type="button"
+                                    onClick={() => setActiveStepIdx(idx)}
+                                    className={`relative flex shrink-0 items-center gap-2 rounded-inner px-3 py-1.5 text-left text-xs transition-colors ${
+                                      active
+                                        ? 'bg-surface-subtle font-semibold text-ink'
+                                        : 'text-ink-muted hover:text-ink'
                                     }`}
-                                  />
-                                  <span className="relative z-10 max-w-[160px] truncate font-medium">
-                                    {humanizeText(node.label)}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                                  >
+                                    <span className="font-mono text-[10px] tabular-nums text-brand">
+                                      {String(idx + 1).padStart(2, '0')}
+                                    </span>
+                                    <span className="max-w-[160px] truncate">
+                                      {humanizeText(node.label)}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
 
-                          {activeNode && (
-                            <div className="grid gap-6 bg-surface p-6 lg:grid-cols-12">
-                              <div className="lg:col-span-7">
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-ink-muted">
-                                  <span className="font-mono tabular-nums text-brand">
-                                    步骤 {String(activeStepIdx + 1).padStart(2, '0')} /{' '}
-                                    {String(workflowNodes.length).padStart(2, '0')}
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>
-                                    {NODE_TYPE_LABELS[activeNode.node_type] || activeNode.node_type}
-                                  </span>
-                                </div>
-                                <h3 className="mt-2 font-display text-base font-bold tracking-tight text-ink">
-                                  {activeNode.label}
-                                </h3>
-                                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
-                                  {(() => {
-                                    const loc = parseSourceLocator(activeNode.source_ref);
-                                    return loc ? (
+                            {activeNode && (
+                              <div className="grid gap-8 p-6 lg:grid-cols-12">
+                                <div className="lg:col-span-7">
+                                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-ink-muted">
+                                    <span className="font-mono tabular-nums text-brand">
+                                      {String(activeStepIdx + 1).padStart(2, '0')} /{' '}
+                                      {String(workflowNodes.length).padStart(2, '0')}
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      {NODE_TYPE_LABELS[activeNode.node_type] ||
+                                        activeNode.node_type}
+                                    </span>
+                                  </div>
+                                  <h3 className="mt-2 font-display text-base font-semibold tracking-tight text-ink">
+                                    {activeNode.label}
+                                  </h3>
+                                  <div className="mt-5 flex flex-wrap items-center gap-3 text-xs">
+                                    {(() => {
+                                      const loc = parseSourceLocator(activeNode.source_ref);
+                                      return loc ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => onOpenSource(loc)}
+                                          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-brand hover:underline"
+                                        >
+                                          <FileCode2 className="h-3.5 w-3.5" />
+                                          <span>{activeNode.source_ref}</span>
+                                        </button>
+                                      ) : (
+                                        <span className="text-ink-faint">未标注具体源码行号</span>
+                                      );
+                                    })()}
+                                    <div className="flex items-center gap-2">
                                       <button
                                         type="button"
-                                        onClick={() => onOpenSource(loc)}
-                                        className="inline-flex items-center gap-1.5 rounded-inner border border-line bg-surface-subtle px-3 py-1.5 font-mono text-[11px] text-brand transition-colors hover:border-brand/40 hover:bg-brand-soft"
+                                        disabled={activeStepIdx === 0}
+                                        onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
+                                        className="rounded-inner border border-line px-2.5 py-1 text-[11px] text-ink-secondary transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40"
                                       >
-                                        <FileCode2 className="h-3.5 w-3.5" />
-                                        <span>{activeNode.source_ref}</span>
+                                        上一步
                                       </button>
-                                    ) : (
-                                      <span className="text-ink-faint">未标注具体源码行号</span>
-                                    );
-                                  })()}
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={activeStepIdx === 0}
-                                      onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
-                                      className="rounded-inner border border-line px-2.5 py-1 text-[11px] text-ink-secondary transition-colors hover:bg-surface-hover disabled:opacity-40"
-                                    >
-                                      上一步
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={activeStepIdx >= workflowNodes.length - 1}
-                                      onClick={() =>
-                                        setActiveStepIdx((i) =>
-                                          Math.min(workflowNodes.length - 1, i + 1),
-                                        )
-                                      }
-                                      className="rounded-inner border border-line px-2.5 py-1 text-[11px] text-ink-secondary transition-colors hover:bg-surface-hover disabled:opacity-40"
-                                    >
-                                      下一步
-                                    </button>
+                                      <button
+                                        type="button"
+                                        disabled={activeStepIdx >= workflowNodes.length - 1}
+                                        onClick={() =>
+                                          setActiveStepIdx((i) =>
+                                            Math.min(workflowNodes.length - 1, i + 1),
+                                          )
+                                        }
+                                        className="rounded-inner border border-line px-2.5 py-1 text-[11px] text-ink-secondary transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40"
+                                      >
+                                        下一步
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <div className="space-y-3 border-t border-line-subtle pt-4 text-xs lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-                                <div>
-                                  <div className="text-[11px] font-medium text-ink-muted">
-                                    前置来源
+                                <div className="space-y-4 border-t border-line-subtle pt-4 text-xs lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+                                  <div>
+                                    <div className="text-[11px] font-medium text-ink-muted">
+                                      前置来源
+                                    </div>
+                                    {incomingEdges.length ? (
+                                      <ul className="mt-1.5 space-y-1 text-ink-secondary">
+                                        {incomingEdges.map((edge, i) => (
+                                          <li key={i} className="truncate">
+                                            ← {nodeLabelMap.get(edge.from) || edge.from}
+                                            {edge.condition ? (
+                                              <span className="ml-1.5 text-[11px] text-ink-faint">
+                                                （{edge.condition}）
+                                              </span>
+                                            ) : null}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="mt-1 text-ink-faint">流程起点</p>
+                                    )}
                                   </div>
-                                  {incomingEdges.length ? (
-                                    <ul className="mt-1.5 space-y-1 text-ink-secondary">
-                                      {incomingEdges.map((edge, i) => (
-                                        <li key={i} className="truncate">
-                                          ← {nodeLabelMap.get(edge.from) || edge.from}
-                                          {edge.condition ? (
-                                            <span className="ml-1.5 text-[11px] text-ink-faint">
-                                              （{edge.condition}）
-                                            </span>
-                                          ) : null}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : (
-                                    <p className="mt-1 text-ink-faint">流程起点</p>
-                                  )}
-                                </div>
-                                <div>
-                                  <div className="text-[11px] font-medium text-ink-muted">
-                                    后续流向
+                                  <div>
+                                    <div className="text-[11px] font-medium text-ink-muted">
+                                      后续流向
+                                    </div>
+                                    {outgoingEdges.length ? (
+                                      <ul className="mt-1.5 space-y-1 text-ink-secondary">
+                                        {outgoingEdges.map((edge, i) => (
+                                          <li key={i} className="truncate">
+                                            → {nodeLabelMap.get(edge.to) || edge.to}
+                                            {edge.condition ? (
+                                              <span className="ml-1.5 text-[11px] text-brand">
+                                                [{edge.condition}]
+                                              </span>
+                                            ) : null}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="mt-1 text-ink-faint">流程终点</p>
+                                    )}
                                   </div>
-                                  {outgoingEdges.length ? (
-                                    <ul className="mt-1.5 space-y-1 text-ink-secondary">
-                                      {outgoingEdges.map((edge, i) => (
-                                        <li key={i} className="truncate">
-                                          → {nodeLabelMap.get(edge.to) || edge.to}
-                                          {edge.condition ? (
-                                            <span className="ml-1.5 text-[11px] text-brand">
-                                              [{edge.condition}]
-                                            </span>
-                                          ) : null}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : (
-                                    <p className="mt-1 text-ink-faint">流程终点</p>
-                                  )}
                                 </div>
                               </div>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -604,62 +597,60 @@ export function GuideView({
           </motion.div>
         )}
 
-        {/* 2. 设计亮点 — 面向创作者与学习者 */}
+        {/* 2. 设计亮点 — Monograph Spread + Hairline Accordion + Loading Ladder */}
         {subView === 'crafts' && (
-          <motion.div key="guide-crafts" {...VIEW_TRANSITION} className="space-y-8">
+          <motion.div key="guide-crafts" {...VIEW_TRANSITION} className="space-y-12">
             {!mc ? (
-              <div className="ds-panel border-dashed p-10 text-center text-sm text-ink-muted">
+              <div className="rounded-panel border border-dashed border-line-strong p-12 text-center text-sm text-ink-muted">
                 当前项目尚未提炼设计思路与技巧。
               </div>
             ) : (
               <>
-                <section className="ds-panel px-6 py-7 sm:px-8">
-                  <div className="grid gap-7 lg:grid-cols-2 lg:gap-10">
-                    <div>
-                      <div className="text-[11px] font-semibold tracking-wide text-ink-muted">
-                        背后要解决的问题
-                      </div>
-                      <h2 className="mt-2 font-display text-lg leading-[1.4] font-bold tracking-tight text-ink">
-                        {mc.goal.core_problem}
-                      </h2>
+                <section className="grid gap-8 border-b border-line pb-10 lg:grid-cols-12 lg:gap-12">
+                  <div className="lg:col-span-6">
+                    <div className="text-[11px] font-medium tracking-[0.08em] text-ink-faint">
+                      背后要解决的问题
                     </div>
-                    <div className="border-t border-line pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
-                      <div className="text-[11px] font-semibold tracking-wide text-brand">
-                        它的解题思路
-                      </div>
-                      <p className="mt-2 text-sm leading-[1.8] text-ink-secondary">
-                        {mc.goal.solution_approach || mc.context_design.core_approach}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => onSubViewChange('diagrams')}
-                        className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                      >
-                        <span>看技术架构拓扑</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
+                    <h2 className="mt-3 font-display text-2xl leading-[1.35] font-semibold tracking-tight text-ink">
+                      {mc.goal.core_problem}
+                    </h2>
+                  </div>
+                  <div className="border-t border-line pt-6 lg:col-span-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-12">
+                    <div className="text-[11px] font-medium tracking-[0.08em] text-brand">
+                      它的解题思路
                     </div>
+                    <p className="mt-3 text-[14px] leading-[1.85] text-ink-secondary">
+                      {mc.goal.solution_approach || mc.context_design.core_approach}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onSubViewChange('diagrams')}
+                      className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:opacity-80"
+                    >
+                      <span>查看技术架构拓扑</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </section>
 
-                <section className="grid items-start gap-6 lg:grid-cols-12">
-                  <div className="space-y-3.5 lg:col-span-7">
-                    <div className="flex items-end justify-between gap-2 px-1">
+                <section className="grid items-start gap-12 lg:grid-cols-12">
+                  <div className="lg:col-span-7">
+                    <div className="flex items-baseline justify-between gap-2 pb-4 border-b border-line">
                       <div>
-                        <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+                        <h2 className="font-display text-lg font-semibold tracking-tight text-ink">
                           最值得借鉴的技巧与心法
                         </h2>
-                        <p className="mt-0.5 text-xs text-ink-muted">
-                          适合自己写 Skill 时参考复用的做法。
+                        <p className="mt-1 text-xs text-ink-muted">
+                          适合自己编写 Skill 时参考复用的结构与约束手法。
                         </p>
                       </div>
-                      <span className="font-mono text-xs tabular-nums text-ink-muted">
-                        {techniques.length} 项
+                      <span className="font-mono text-xs tabular-nums text-ink-faint">
+                        {String(techniques.length).padStart(2, '0')}
                       </span>
                     </div>
 
                     {techniques.length > 0 ? (
-                      <div className="ds-panel divide-y divide-line-subtle overflow-hidden">
+                      <div className="divide-y divide-line">
                         {techniques.map((tech, idx) => {
                           const expanded = expandedTechIdx === idx;
                           const loc = parseSourceLocator(tech.source_ref);
@@ -668,18 +659,23 @@ export function GuideView({
                               <button
                                 type="button"
                                 onClick={() => setExpandedTechIdx(expanded ? null : idx)}
-                                className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-hover/65"
+                                className="flex w-full items-start justify-between gap-4 py-5 text-left transition-colors hover:text-brand"
                               >
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-[11px] font-semibold text-brand">
-                                    {TECHNIQUE_CATEGORY_LABELS[tech.category] || tech.category}
+                                  <div className="flex items-center gap-2.5 text-[11px]">
+                                    <span className="font-mono text-ink-faint tabular-nums">
+                                      {String(idx + 1).padStart(2, '0')}
+                                    </span>
+                                    <span className="font-medium text-brand">
+                                      {TECHNIQUE_CATEGORY_LABELS[tech.category] || tech.category}
+                                    </span>
                                   </div>
-                                  <h3 className="mt-1 text-sm font-semibold text-ink">
+                                  <h3 className="mt-1.5 text-[15px] font-semibold text-ink">
                                     {tech.title}
                                   </h3>
                                 </div>
                                 <ChevronDown
-                                  className={`mt-1 h-4 w-4 shrink-0 text-ink-faint transition-transform duration-200 ${
+                                  className={`mt-2 h-4 w-4 shrink-0 text-ink-faint transition-transform duration-200 ${
                                     expanded ? 'rotate-180 text-ink' : ''
                                   }`}
                                 />
@@ -694,7 +690,7 @@ export function GuideView({
                                     transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
                                     className="overflow-hidden"
                                   >
-                                    <div className="space-y-3 border-t border-line-subtle bg-surface-subtle/60 px-5 py-4 text-xs leading-relaxed">
+                                    <div className="space-y-3.5 pb-6 pl-7 text-[13px] leading-[1.8]">
                                       <div>
                                         <span className="font-semibold text-ink">为什么有效：</span>
                                         <span className="text-ink-secondary">
@@ -708,7 +704,7 @@ export function GuideView({
                                         </span>
                                       </div>
                                       {loc && (
-                                        <div className="pt-0.5">
+                                        <div className="pt-1">
                                           <button
                                             type="button"
                                             onClick={() => onOpenSource(loc)}
@@ -728,19 +724,20 @@ export function GuideView({
                         })}
                       </div>
                     ) : (
-                      <div className="ds-panel p-6 text-xs text-ink-muted">
+                      <p className="py-8 text-xs text-ink-muted">
                         当前产物尚未提炼独立技巧条目，可切换至“说明原文”查看完整编排。
-                      </div>
+                      </p>
                     )}
                   </div>
 
-                  <div className="space-y-3.5 lg:col-span-5">
-                    <div className="flex items-end justify-between gap-2 px-1">
+                  {/* Open Vertical Context Loading Ladder */}
+                  <div className="lg:col-span-5 lg:border-l lg:border-line lg:pl-10">
+                    <div className="flex items-end justify-between gap-2 border-b border-line pb-4">
                       <div>
-                        <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+                        <h2 className="font-display text-lg font-semibold tracking-tight text-ink">
                           资料怎么按需加载
                         </h2>
-                        <p className="mt-0.5 text-xs text-ink-muted">
+                        <p className="mt-1 text-xs text-ink-muted">
                           分层评级：
                           <span className="ml-1 font-medium text-ink-secondary">
                             {DISCLOSURE_LABELS[mc.context_design.progressive_disclosure] ||
@@ -751,20 +748,17 @@ export function GuideView({
                       <Layers className="h-4 w-4 text-ink-faint" />
                     </div>
 
-                    <div className="space-y-2.5">
+                    <ol className="divide-y divide-line-subtle">
                       {loadingLayers.map((layer, idx) => {
                         const isAlways = layer.load_timing === 'always';
                         return (
-                          <div
-                            key={`${layer.layer}-${idx}`}
-                            className={`ds-panel p-4 text-xs ${isAlways ? 'border-brand/30' : ''}`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-[10px] tabular-nums text-ink-faint">
+                          <li key={`${layer.layer}-${idx}`} className="py-5 text-xs">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <div className="flex items-baseline gap-2.5">
+                                <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-faint">
                                   L{idx + 1}
                                 </span>
-                                <span className="font-semibold text-ink">
+                                <span className="text-[13px] font-semibold text-ink">
                                   {LAYER_ROLE_LABELS[layer.layer] || layer.layer}
                                 </span>
                               </div>
@@ -776,19 +770,19 @@ export function GuideView({
                                 {LOAD_TIMING_LABELS[layer.load_timing] || layer.load_timing}
                               </span>
                             </div>
-                            <div className="mt-1.5 font-mono text-[11px] text-ink-secondary">
+                            <div className="mt-1.5 pl-6 font-mono text-[11px] text-ink-secondary">
                               {layer.path_or_pattern}
                             </div>
-                            <p className="mt-1.5 leading-relaxed text-ink-muted">
+                            <p className="mt-2 pl-6 leading-relaxed text-ink-muted">
                               {layer.role_summary}
                             </p>
-                            <div className="mt-2 border-t border-line-subtle pt-2 text-[11px] text-ink-secondary">
+                            <div className="mt-1.5 pl-6 text-[11px] text-ink-secondary">
                               读取时机：{layer.trigger_condition}
                             </div>
-                          </div>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ol>
                   </div>
                 </section>
               </>
@@ -796,12 +790,12 @@ export function GuideView({
           </motion.div>
         )}
 
-        {/* 3. 说明原文 */}
+        {/* 3. 说明原文 — Magazine-Grade Reading Room with Sticky Minimal TOC */}
         {subView === 'skillmd' && (
-          <motion.div key="guide-skillmd" {...VIEW_TRANSITION} className="space-y-5">
+          <motion.div key="guide-skillmd" {...VIEW_TRANSITION} className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <div className="inline-flex gap-0.5 rounded-control bg-surface-subtle p-1">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 text-xs">
                   {(
                     [
                       ['rendered', '排版阅读', BookOpen],
@@ -814,33 +808,30 @@ export function GuideView({
                         key={mode}
                         type="button"
                         onClick={() => setReaderMode(mode)}
-                        className={`relative inline-flex items-center gap-1.5 rounded-inner px-3 py-1 text-xs font-medium transition-colors ${
-                          active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                        className={`inline-flex items-center gap-1.5 border-b pb-1 font-medium transition-colors ${
+                          active
+                            ? 'border-ink text-ink'
+                            : 'border-transparent text-ink-muted hover:text-ink'
                         }`}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="skillmdModePill"
-                            transition={SPRING_UI}
-                            className="absolute inset-0 rounded-inner bg-surface-solid shadow-xs"
-                          />
-                        )}
-                        <Icon className="relative z-10 h-3.5 w-3.5" />
-                        <span className="relative z-10">{label}</span>
+                        <Icon className="h-3.5 w-3.5" />
+                        <span>{label}</span>
                       </button>
                     );
                   })}
                 </div>
-                <span className="hidden font-mono text-[11px] text-ink-muted sm:inline">
-                  {rawLines.length > 0 ? `${rawLines.length} 行` : ''}
-                </span>
+                {rawLines.length > 0 && (
+                  <span className="hidden font-mono text-[11px] tabular-nums text-ink-faint sm:inline">
+                    {rawLines.length} 行
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyPath}
-                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink"
                 >
                   {copiedPath ? (
                     <>
@@ -857,7 +848,7 @@ export function GuideView({
                 <button
                   type="button"
                   onClick={onNavigateFiles}
-                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink"
                 >
                   <FileCode2 className="h-3.5 w-3.5" />
                   <span>浏览全部文件</span>
@@ -867,8 +858,8 @@ export function GuideView({
 
             {skillLoading ? (
               <div className="space-y-4">
-                <div className="h-24 animate-pulse rounded-panel bg-surface" />
-                <div className="h-96 animate-pulse rounded-panel bg-surface" />
+                <div className="h-24 animate-pulse rounded-panel bg-surface-subtle/70" />
+                <div className="h-96 animate-pulse rounded-panel bg-surface-subtle/50" />
               </div>
             ) : skillError ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-err/30 bg-err-soft p-5 text-xs text-err">
@@ -887,14 +878,14 @@ export function GuideView({
                 </button>
               </div>
             ) : skillRaw ? (
-              <div className="grid items-start gap-6 lg:grid-cols-12">
+              <div className="grid items-start gap-10 lg:grid-cols-12">
                 {readerMode === 'rendered' && toc.length > 0 && (
-                  <aside className="ds-panel hidden p-4 lg:sticky lg:top-4 lg:col-span-3 lg:block">
-                    <div className="mb-2.5 flex items-center gap-1.5 px-2 text-[11px] font-semibold text-ink-muted">
+                  <aside className="hidden lg:sticky lg:top-6 lg:col-span-3 lg:block">
+                    <div className="mb-3 flex items-center gap-1.5 text-[11px] font-medium tracking-[0.06em] text-ink-faint">
                       <ListTree className="h-3.5 w-3.5" />
-                      <span>文档目录</span>
+                      <span>目录</span>
                     </div>
-                    <nav className="max-h-[70vh] space-y-0.5 overflow-y-auto text-xs">
+                    <nav className="max-h-[72vh] space-y-1 overflow-y-auto border-l border-line pl-3 text-xs">
                       {toc.map((h) => {
                         const active = activeHeadingId === h.id;
                         return (
@@ -902,16 +893,14 @@ export function GuideView({
                             key={h.id}
                             type="button"
                             onClick={() => handleJumpHeading(h.id)}
-                            className={`block w-full truncate rounded-inner py-1.5 pr-2 text-left transition-colors ${
+                            className={`block w-full truncate py-1 text-left transition-colors ${
                               h.level === 1
-                                ? 'pl-2 font-semibold'
+                                ? 'font-semibold'
                                 : h.level === 2
-                                  ? 'pl-3.5'
-                                  : 'pl-6 text-[11px]'
+                                  ? 'pl-2'
+                                  : 'pl-4 text-[11px]'
                             } ${
-                              active
-                                ? 'bg-brand-soft text-brand'
-                                : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                              active ? 'font-medium text-brand' : 'text-ink-muted hover:text-ink'
                             }`}
                             title={h.text}
                           >
@@ -926,20 +915,17 @@ export function GuideView({
                 <div
                   className={
                     readerMode === 'rendered' && toc.length > 0
-                      ? 'space-y-4 lg:col-span-9'
-                      : 'space-y-4 lg:col-span-12'
+                      ? 'space-y-6 lg:col-span-9'
+                      : 'space-y-6 lg:col-span-12'
                   }
                 >
                   {readerMode === 'rendered' && metaEntries.length > 0 && (
-                    <section className="ds-panel px-6 py-4">
-                      <div className="mb-2.5 text-[11px] font-semibold text-ink-muted">
-                        基础信息
-                      </div>
-                      <dl className="grid gap-3 text-xs sm:grid-cols-2">
+                    <section className="border-b border-line pb-6">
+                      <dl className="grid gap-x-8 gap-y-4 text-xs sm:grid-cols-2">
                         {metaEntries.map(([k, v]) => (
                           <div key={k} className={v.length > 80 ? 'sm:col-span-2' : undefined}>
                             <dt className="font-mono text-[11px] text-ink-faint">{k}</dt>
-                            <dd className="mt-0.5 leading-relaxed text-ink-secondary">{v}</dd>
+                            <dd className="mt-1 leading-relaxed text-ink-secondary">{v}</dd>
                           </div>
                         ))}
                       </dl>
@@ -947,12 +933,14 @@ export function GuideView({
                   )}
 
                   {readerMode === 'rendered' ? (
-                    <article className="ds-panel px-6 py-7 sm:px-9 sm:py-9">
-                      <SafeMarkdown markdown={parsedSkill.body} />
+                    <article className="ds-sheet px-7 py-8 sm:px-11 sm:py-10">
+                      <div className="editorial-measure mx-auto">
+                        <SafeMarkdown markdown={parsedSkill.body} />
+                      </div>
                     </article>
                   ) : (
-                    <div className="ds-panel overflow-hidden">
-                      <div className="overflow-x-auto bg-code-bg p-4 font-mono text-xs leading-[1.65]">
+                    <div className="ds-sheet overflow-hidden">
+                      <div className="overflow-x-auto bg-code-bg p-5 font-mono text-xs leading-[1.7]">
                         {rawLines.map((line, idx) => (
                           <div key={idx} className="flex">
                             <span className="w-10 shrink-0 select-none pr-4 text-right tabular-nums text-ink-faint">

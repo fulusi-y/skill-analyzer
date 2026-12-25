@@ -281,216 +281,223 @@ export function AuditEvidenceTab({
   };
 
   return (
-    <div className="space-y-5 pb-6">
-      {/* 1. 按 Profile 重心组织的五维健康评估带（摒弃误导性 X/25 裸总分与等权雷达图） */}
+    <div className="space-y-10 pb-6">
+      {/* 1. Open-Canvas Health Assessment Band (Zero Card-in-Card Soup) */}
       {review && (
-        <section className="ds-panel overflow-hidden">
-          <div className="grid lg:grid-cols-12">
-            {/* 左侧：工程体检态势 + 与“实测效果”的清晰区隔 */}
-            <div className="flex flex-col justify-between gap-5 px-5 py-5 sm:px-6 lg:col-span-4">
-              <div>
-                <div className="text-[11px] font-medium text-ink-muted">
-                  工程健康体检 · 已审 {review.coverage?.files_reviewed?.length ?? 0} 个核心文件
-                </div>
+        <section className="grid gap-8 border-b border-line pb-10 lg:grid-cols-12">
+          {/* 左侧：工程体检态势 + 与“实测效果”的清晰区隔 */}
+          <div className="flex flex-col justify-between gap-6 lg:col-span-4">
+            <div>
+              <div className="text-[11px] font-medium tracking-[0.06em] text-ink-faint">
+                工程健康体检 · 已审 {review.coverage?.files_reviewed?.length ?? 0} 个核心文件
+              </div>
 
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-display text-2xl font-bold tracking-tight text-ink tabular-nums">
-                    {passCount} 稳妥
-                    {partialCount > 0 && (
-                      <span className="ml-2 text-warn">{partialCount} 留意</span>
-                    )}
-                    {failCount > 0 && <span className="ml-2 text-err">{failCount} 风险</span>}
-                  </span>
-                </div>
-
-                {excludedCount > 0 && (
-                  <p className="mt-1 text-[11px] text-ink-muted">
-                    另有 {excludedCount} 项未验证或不适用，不计入扣分。
-                  </p>
-                )}
-
-                <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
-                  {profileId ? (
-                    <>
-                      按 <span className="font-medium text-ink">{PROFILE_LABELS[profileId] || profileId}</span> 重心排序
-                      {coreDimNames.length > 0 ? `，优先看：${coreDimNames.join('、')}` : ''}。
-                    </>
-                  ) : (
-                    '按当前 Skill 的 5 个关键使用视角独立核查，不折算虚假总分。'
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-display text-3xl font-semibold tracking-tight text-ink tabular-nums">
+                  {passCount} 稳妥
+                  {partialCount > 0 && (
+                    <span className="ml-2.5 text-warn">{partialCount} 留意</span>
                   )}
+                  {failCount > 0 && <span className="ml-2.5 text-err">{failCount} 风险</span>}
+                </span>
+              </div>
+
+              {excludedCount > 0 && (
+                <p className="mt-1.5 text-[11px] text-ink-muted">
+                  另有 {excludedCount} 项未验证或不适用，不计入扣分。
                 </p>
-              </div>
+              )}
 
-              {/* 明确区分：工程体检 ≠ 实际效果，提供一键跳实测入口 */}
-              <div className="space-y-2.5 border-t border-line-subtle pt-3.5 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-ink-muted">实际运行效果（独立于静态体检）</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-ink">
-                      <FlaskConical
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          runtimeStatus === 'runtime_verified' ? 'text-ok' : 'text-ink-muted'
-                        }`}
-                      />
-                      <span>{RUNTIME_STATUS_LABELS[runtimeStatus] || runtimeStatus}</span>
-                      {(runtimeCases > 0 || triggerTests.length > 0) && (
-                        <span className="text-[11px] font-normal tabular-nums text-ink-muted">
-                          · {runtimeCases} 实测
-                          {triggerTests.length > 0 ? ` / ${triggerMatched}/${triggerTests.length} 触发命中` : ''}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {onOpenEvals && (
-                    <button
-                      type="button"
-                      onClick={onOpenEvals}
-                      className="shrink-0 whitespace-nowrap text-[11px] font-medium text-brand hover:underline"
-                    >
-                      看实测 →
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => openSingleDrawer('scope')}
-                    className="inline-flex items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-brand"
-                  >
-                    <Compass className="h-3.5 w-3.5" />
-                    <span>
-                      覆盖范围与专项{profileChecks.length > 0 ? ` (${profileChecks.length})` : ''}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openSingleDrawer('criteria')}
-                    className="inline-flex items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-brand"
-                  >
-                    <HelpCircle className="h-3.5 w-3.5" />
-                    <span>判定标准</span>
-                  </button>
-                </div>
-              </div>
+              <p className="mt-3 text-xs leading-[1.75] text-ink-secondary">
+                {profileId ? (
+                  <>
+                    按{' '}
+                    <span className="font-medium text-ink">
+                      {PROFILE_LABELS[profileId] || profileId}
+                    </span>{' '}
+                    重心排序
+                    {coreDimNames.length > 0 ? `，优先看：${coreDimNames.join('、')}` : ''}。
+                  </>
+                ) : (
+                  '按当前 Skill 的 5 个关键使用视角独立核查，不折算虚假总分。'
+                )}
+              </p>
             </div>
 
-            {/* 中右：按 Profile 权重排序的 5 项白话清单 + 固定依据阅读区（零跳动） */}
-            <div className="grid border-t border-line sm:grid-cols-12 lg:col-span-8 lg:border-t-0 lg:border-l">
-              <div className="divide-y divide-line-subtle sm:col-span-6">
-                {orderedDimensions.map((d, idx) => {
-                  const isActive = activeDimDetail?.dimension === d.dimension;
-                  const weight = weightsMap[d.dimension] ?? 0.2;
-                  const tier = weightTier(weight);
-                  const isExcluded = d.status === 'unverified' || d.status === 'not_applicable';
-
-                  // Semantic bar fill reflects calibrated status, NOT raw uncalibrated 0-5 integer
-                  const fillPct =
-                    d.status === 'pass'
-                      ? 100
-                      : d.status === 'partial'
-                        ? 60
-                        : d.status === 'fail'
-                          ? 25
-                          : 0;
-
-                  return (
-                    <button
-                      key={d.dimension}
-                      type="button"
-                      onClick={() => setSelectedDim(d.dimension)}
-                      className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs transition-colors ${
-                        isActive ? 'bg-brand-soft/75 text-ink' : 'hover:bg-surface-hover/55'
+            {/* 明确区分：工程体检 ≠ 实际效果，提供一键跳实测入口 */}
+            <div className="space-y-3 border-t border-line-subtle pt-4 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-ink-muted">实际运行效果（独立于静态体检）</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-ink">
+                    <FlaskConical
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        runtimeStatus === 'runtime_verified' ? 'text-ok' : 'text-ink-muted'
                       }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`truncate ${
-                              isActive ? 'font-semibold text-ink' : 'font-medium text-ink-secondary'
-                            }`}
-                          >
-                            {DIMENSION_SHORT_LABELS[d.dimension] || d.dimension}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] tabular-nums">
-                          <span className={tier.className}>
-                            {tier.label} · {Math.round(weight * 100)}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <div className="hidden h-1 w-12 overflow-hidden rounded-full bg-surface-subtle sm:block">
-                          {!isExcluded && (
-                            <motion.div
-                              initial={{ scaleX: 0 }}
-                              animate={{ scaleX: 1 }}
-                              transition={{ duration: 0.3, delay: idx * 0.03, ease: EASE_OUT_EXPO }}
-                              style={{ width: `${fillPct}%`, transformOrigin: 'left' }}
-                              className={`h-full rounded-full ${statusBarColor(d.status)}`}
-                            />
-                          )}
-                        </div>
-                        <span className={`w-12 text-right text-[11px] font-medium ${statusTone(d.status)}`}>
-                          {STATUS_LABELS[d.status] || d.status}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                    />
+                    <span>{RUNTIME_STATUS_LABELS[runtimeStatus] || runtimeStatus}</span>
+                    {(runtimeCases > 0 || triggerTests.length > 0) && (
+                      <span className="text-[11px] font-normal tabular-nums text-ink-muted">
+                        · {runtimeCases} 实测
+                        {triggerTests.length > 0
+                          ? ` / ${triggerMatched}/${triggerTests.length} 触发命中`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {onOpenEvals && (
+                  <button
+                    type="button"
+                    onClick={onOpenEvals}
+                    className="shrink-0 whitespace-nowrap text-[11px] font-medium text-brand hover:underline"
+                  >
+                    看实测 →
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-col justify-between border-t border-line bg-surface-subtle/30 px-5 py-4 sm:col-span-6 sm:border-t-0 sm:border-l">
-                {activeDimDetail && (
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeDimDetail.dimension}
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={{ duration: 0.14, ease: EASE_OUT_EXPO }}
-                      className="space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h2 className="text-xs font-semibold text-ink">
-                          {DIMENSION_LABELS[activeDimDetail.dimension] || activeDimDetail.dimension}
-                        </h2>
-                        <span className={`text-xs font-semibold ${statusTone(activeDimDetail.status)}`}>
-                          {STATUS_LABELS[activeDimDetail.status] || activeDimDetail.status}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => openSingleDrawer('scope')}
+                  className="inline-flex items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-brand"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  <span>
+                    覆盖范围与专项{profileChecks.length > 0 ? ` (${profileChecks.length})` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openSingleDrawer('criteria')}
+                  className="inline-flex items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-brand"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span>判定标准</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 中右：按 Profile 权重排序的 5 项白话清单 + 固定依据阅读区 */}
+          <div className="grid gap-8 border-t border-line pt-6 sm:grid-cols-12 lg:col-span-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+            <div className="divide-y divide-line-subtle sm:col-span-6">
+              {orderedDimensions.map((d, idx) => {
+                const isActive = activeDimDetail?.dimension === d.dimension;
+                const weight = weightsMap[d.dimension] ?? 0.2;
+                const tier = weightTier(weight);
+                const isExcluded = d.status === 'unverified' || d.status === 'not_applicable';
+
+                const fillPct =
+                  d.status === 'pass'
+                    ? 100
+                    : d.status === 'partial'
+                      ? 60
+                      : d.status === 'fail'
+                        ? 25
+                        : 0;
+
+                return (
+                  <button
+                    key={d.dimension}
+                    type="button"
+                    onClick={() => setSelectedDim(d.dimension)}
+                    className={`flex w-full items-center justify-between gap-3 px-2.5 py-3.5 text-left text-xs transition-colors ${
+                      isActive ? 'bg-surface-subtle/80 text-ink' : 'hover:bg-surface-subtle/40'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`truncate ${
+                            isActive ? 'font-semibold text-ink' : 'font-medium text-ink-secondary'
+                          }`}
+                        >
+                          {DIMENSION_SHORT_LABELS[d.dimension] || d.dimension}
                         </span>
                       </div>
-
-                      <p className="text-[11px] text-ink-muted">
-                        检查问题：{DIMENSION_QUESTIONS[activeDimDetail.dimension] || '核查该维度实际表现'}
-                      </p>
-
-                      <p className="text-xs leading-relaxed text-ink-secondary">
-                        {activeDimDetail.rationale}
-                      </p>
-
-                      <div className="pt-1 text-[11px] tabular-nums text-ink-faint">
-                        参考权重 {Math.round(activeDimWeight * 100)}%（{activeDimTier.label}）
-                        {activeDimDetail.status !== 'unverified' &&
-                        activeDimDetail.status !== 'not_applicable'
-                          ? ` · 原始记录 ${activeDimDetail.score}/5`
-                          : ' · 不计入扣分'}
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] tabular-nums">
+                        <span className={tier.className}>
+                          {tier.label} · {Math.round(weight * 100)}%
+                        </span>
                       </div>
-                    </motion.div>
-                  </AnimatePresence>
-                )}
+                    </div>
 
-                <div className="mt-3 text-[11px] text-ink-faint">
-                  点击左侧任意项切换查看判定依据；不再展示无校准的 X/25 总分
-                </div>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <div className="hidden h-px w-12 overflow-hidden bg-line sm:block">
+                        {!isExcluded && (
+                          <motion.div
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: 1 }}
+                            transition={{ duration: 0.3, delay: idx * 0.03, ease: EASE_OUT_EXPO }}
+                            style={{ width: `${fillPct}%`, transformOrigin: 'left' }}
+                            className={`h-full ${statusBarColor(d.status)}`}
+                          />
+                        )}
+                      </div>
+                      <span
+                        className={`w-12 text-right text-[11px] font-medium ${statusTone(d.status)}`}
+                      >
+                        {STATUS_LABELS[d.status] || d.status}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col justify-between border-t border-line-subtle pt-5 sm:col-span-6 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
+              {activeDimDetail && (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeDimDetail.dimension}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.14, ease: EASE_OUT_EXPO }}
+                    className="space-y-3"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="text-[13px] font-semibold text-ink">
+                        {DIMENSION_LABELS[activeDimDetail.dimension] || activeDimDetail.dimension}
+                      </h2>
+                      <span
+                        className={`text-xs font-semibold ${statusTone(activeDimDetail.status)}`}
+                      >
+                        {STATUS_LABELS[activeDimDetail.status] || activeDimDetail.status}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-ink-muted">
+                      检查问题：{DIMENSION_QUESTIONS[activeDimDetail.dimension] || '核查该维度实际表现'}
+                    </p>
+
+                    <p className="text-xs leading-[1.8] text-ink-secondary">
+                      {activeDimDetail.rationale}
+                    </p>
+
+                    <div className="pt-1 text-[11px] tabular-nums text-ink-faint">
+                      参考权重 {Math.round(activeDimWeight * 100)}%（{activeDimTier.label}）
+                      {activeDimDetail.status !== 'unverified' &&
+                      activeDimDetail.status !== 'not_applicable'
+                        ? ` · 原始记录 ${activeDimDetail.score}/5`
+                        : ' · 不计入扣分'}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              )}
+
+              <div className="mt-4 text-[11px] text-ink-faint">
+                点击左侧任意项切换查看判定依据；不再展示无校准的 X/25 总分
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* 2. 面向决策的问题分诊台：人话级别 + 分离“确定程度” + 零计数降噪 */}
-      <section className="ds-panel overflow-hidden">
+      {/* 2. 面向决策的问题分诊台：Single crisp architectural reading sheet */}
+      <section className="ds-sheet overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex flex-wrap items-center gap-0.5 rounded-control bg-surface-subtle p-1">

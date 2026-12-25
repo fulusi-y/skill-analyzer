@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Skill Analyzer v4.0 核心确定性引擎（纯 Python 3.10+ 标准库，零第三方依赖）
+Skill Analyzer v4.1 核心确定性引擎（纯 Python 3.10+ 标准库，零第三方依赖）
 职责：工作区感知、安全源码导入、三态隔离、哈希验签、分层 Token 与 AST 安全预扫、
-      严格 Schema 校验、状态机原子持久化、Diff/回归验证、终稿报告汇总与领域索引。
+      严格 Schema 校验、实测记录落盘、状态机原子持久化、Diff/回归验证、终稿报告汇总与领域索引。
 """
 
 import ast
 import difflib
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ PROFILES_DIR = SKILL_ROOT / "profiles"
 TEMPLATES_DIR = SKILL_ROOT / "templates"
 SCHEMA_VERSION = "4.1"
 
-# v4.0 线性序贯产物映射：key -> (文件名, Schema文件名)
+# v4.1 线性序贯产物映射：key -> (文件名, Schema文件名)
 ARTIFACT_MAP: Dict[str, Tuple[str, Optional[str]]] = {
     "inventory": ("00_inventory.json", None),
     "static": ("01_static.json", None),
@@ -239,7 +240,7 @@ def validate_execution_claims(draft: Dict[str, Any], project_dir: Path, artifact
     errors: List[str] = []
     if artifact == "evaluation":
         benchmarks = draft.get("task_benchmarks", {})
-        if benchmarks.get("evaluation_mode") == "executed":
+        if benchmarks.get("evaluation_mode") in {"executed", "partial_executed"}:
             errors.extend(_case_runtime_errors(benchmarks.get("cases", []), project_dir, "task_benchmarks.cases"))
 
         runtime = draft.get("runtime_validation", {})
@@ -251,6 +252,209 @@ def validate_execution_claims(draft: Dict[str, Any], project_dir: Path, artifact
                 errors.append("runtime_verified 至少需要 1 条运行用例")
             errors.extend(_case_runtime_errors(cases, project_dir, "runtime_validation.cases"))
     return errors
+
+
+_USER_GUIDE_JARGON_PATTERNS: List[Tuple[str, str]] = [
+    (r"\bAST\b", "AST"),
+    (r"\bCRUD\b", "CRUD"),
+    (r"\bJSON\s+Schema\b", "JSON Schema"),
+    (r"\bFrontmatter\b", "Frontmatter"),
+    (r"\bTokens?\b", "Token"),
+    (r"(?:正则表达式|\bregex\b)", "regex/正则表达式"),
+    (r"\b[A-Za-z0-9_.-]+\.(?:md|py|js|mjs|cjs|ts|tsx|jsx|sh|json|ya?ml):\d+\b", "源码文件行号引用"),
+]
+
+
+def _collect_strings(node: Any) -> List[str]:
+    texts: List[str] = []
+    if isinstance(node, str):
+        texts.append(node)
+    elif isinstance(node, dict):
+        for v in node.values():
+            texts.extend(_collect_strings(v))
+    elif isinstance(node, list):
+        for item in node:
+            texts.extend(_collect_strings(item))
+    return texts
+
+
+def validate_mechanism_v41(draft: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    """校验 v4.1 机制产物的必填完整性与 user_guide 去术语化规范。
+
+    对 schema_version=4.1 严格要求 profile_id / goal.solution_approach / user_guide / adoption_verdict；
+    对历史 4.0 草稿仅发出警告以保持向后兼容。
+    """
+    errors: List[str] = []
+    warnings: List[str] = []
+    is_v41 = str(draft.get("schema_version") or "").startswith("4.1")
+    target = errors if is_v41 else warnings
+    prefix = "v4.1 必填项缺失" if is_v41 else "建议补齐 v4.1 字段"
+
+    if not str(draft.get("profile_id") or "").strip():
+        target.append(f"{prefix}: profile_id")
+    goal = draft.get("goal") if isinstance(draft.get("goal"), dict) else {}
+    if not str(goal.get("solution_approach") or "").strip():
+        target.append(f"{prefix}: goal.solution_approach")
+    ug = draft.get("user_guide")
+    if not isinstance(ug, dict):
+        target.append(f"{prefix}: user_guide")
+    else:
+        joined = "\n".join(_collect_strings(ug))
+        hits: List[str] = []
+        for pattern, label in _USER_GUIDE_JARGON_PATTERNS:
+            if re.search(pattern, joined, flags=re.IGNORECASE):
+                hits.append(label)
+        if hits:
+            warnings.append(f"user_guide 检测到疑似技术术语或行号引用（建议改为日常语言）: {', '.join(hits)}")
+    if not isinstance(draft.get("adoption_verdict"), dict):
+        target.append(f"{prefix}: adoption_verdict")
+
+    return errors, warnings
+
+
+def validate_run_records(draft: Dict[str, Any], project_dir: Path) -> List[str]:
+    """校验 evaluation 中引用的 run_record 是否安全且真实存在于项目 runs/ 目录内。"""
+    errors: List[str] = []
+    runs_dir = (project_dir / "runs").resolve()
+
+    def _check(rec: Any, label: str) -> None:
+        if rec is None or rec == "":
+            return
+        if not isinstance(rec, str):
+            errors.append(f"{label}: run_record 必须是字符串路径")
+            return
+        if "\\" in rec or rec.startswith("/") or ".." in PurePosixPath(rec).parts:
+            errors.append(f"{label}: run_record '{rec}' 包含非法路径（必须为 runs/ 下的相对路径）")
+            return
+        if not rec.startswith("runs/"):
+            errors.append(f"{label}: run_record '{rec}' 必须位于 runs/ 目录下")
+            return
+        target = (project_dir / rec).resolve()
+        if target == runs_dir or not target.is_relative_to(runs_dir):
+            errors.append(f"{label}: run_record '{rec}' 越界或指向非法符号链接")
+            return
+        if not target.is_file():
+            errors.append(f"{label}: run_record 文件不存在 '{rec}'（建议先用 cli.py record-run 落盘）")
+
+    bench_cases = (draft.get("task_benchmarks") or {}).get("cases", [])
+    for idx, case in enumerate(bench_cases):
+        if isinstance(case, dict):
+            _check(case.get("run_record"), f"task_benchmarks.cases[{idx}].run_record")
+    rt_cases = (draft.get("runtime_validation") or {}).get("cases", [])
+    for idx, case in enumerate(rt_cases):
+        if isinstance(case, dict):
+            _check(case.get("run_record"), f"runtime_validation.cases[{idx}].run_record")
+    return errors
+
+
+_ALLOWED_RUN_EXTS = {".md", ".txt", ".json", ".jsonl", ".log"}
+
+
+def record_runtime_run(
+    project_dir: Path,
+    state: Dict[str, Any],
+    name: str,
+    content: bytes,
+    ext: str = ".md",
+    summary: str = "",
+    command: str = "",
+    evidence_id: Optional[str] = None,
+    confidence: str = "high",
+) -> Dict[str, Any]:
+    """将实测输出安全落盘至 runs/ 并追加登记一条 kind=runtime 证据（只追加不改旧记录）。"""
+    safe_slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", (name or "run").strip()).strip("-").lower() or "run"
+    norm_ext = ext.lower() if ext.startswith(".") else f".{ext.lower()}"
+    if norm_ext not in _ALLOWED_RUN_EXTS:
+        raise ValueError(f"不支持的运行记录扩展名 '{norm_ext}'，可选：{sorted(_ALLOWED_RUN_EXTS)}")
+
+    runs_dir = project_dir / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    fname = f"{ts}_{safe_slug}{norm_ext}"
+    counter = 2
+    while (runs_dir / fname).exists():
+        fname = f"{ts}_{safe_slug}_{counter}{norm_ext}"
+        counter += 1
+    out_path = runs_dir / fname
+    out_path.write_bytes(content)
+    rel_path = f"runs/{fname}"
+    sha256 = hashlib.sha256(content).hexdigest()
+
+    ev_file = project_dir / "artifacts" / ARTIFACT_MAP["evidence"][0]
+    if ev_file.exists():
+        ev_doc = read_json(ev_file)
+    else:
+        ev_doc = {
+            "schema_version": SCHEMA_VERSION,
+            "project_id": state["project_id"],
+            "generated_at": now_iso(),
+            "analysis_scope": state.get("analysis_level", "unknown"),
+            "evidence": [],
+        }
+
+    existing_ids = {e.get("evidence_id") for e in ev_doc.get("evidence", [])}
+    if evidence_id:
+        eid = evidence_id.strip()
+        if not eid:
+            raise ValueError("evidence_id 不能为空")
+        if eid in existing_ids:
+            raise ValueError(f"evidence_id '{eid}' 已存在（已提交证据不可覆盖）")
+    else:
+        seq = 1
+        while f"EV-R{seq}" in existing_ids:
+            seq += 1
+        eid = f"EV-R{seq}"
+
+    excerpt_parts = []
+    if summary.strip():
+        excerpt_parts.append(summary.strip())
+    if command.strip():
+        excerpt_parts.append(f"命令：{command.strip()}")
+    if not excerpt_parts:
+        preview = content.decode("utf-8", errors="replace").strip().replace("\n", " ")[:160]
+        excerpt_parts.append(preview or f"已保存实测记录 {rel_path}")
+    excerpt_parts.append(f"sha256={sha256[:12]}")
+
+    entry = {
+        "evidence_id": eid,
+        "kind": "runtime",
+        "locator": rel_path,
+        "excerpt_or_observation": " | ".join(excerpt_parts),
+        "collected_at": now_iso(),
+        "confidence": confidence,
+    }
+    ev_doc["evidence"].append(entry)
+    ev_doc["generated_at"] = now_iso()
+    schema = read_json(SCHEMAS_DIR / ARTIFACT_MAP["evidence"][1])
+    schema_errors = validate_json_schema(ev_doc, schema)
+    if schema_errors:
+        out_path.unlink(missing_ok=True)
+        raise ValueError(f"证据 Schema 校验失败: {schema_errors}")
+
+    atomic_write_json(ev_file, ev_doc)
+    # 注意：不要仅因追加了 runtime 证据就把 stages.evidence 提前标为 completed，
+    # 避免跳过源码静态证据（kind=source）的正式 commit。
+
+    append_event(project_dir, "run_recorded", "cli", {
+        "run_record": rel_path,
+        "evidence_id": eid,
+        "sha256": sha256,
+        "size_bytes": len(content),
+    })
+    return {
+        "run_record": rel_path,
+        "evidence_id": eid,
+        "sha256": sha256,
+        "size_bytes": len(content),
+        "file_path": str(out_path),
+    }
+
+
+def _non_python_scripts(static_data: Optional[Dict[str, Any]]) -> List[str]:
+    if not static_data:
+        return []
+    scripts = static_data.get("scripts_found") or []
+    return [p for p in scripts if Path(p).suffix.lower() != ".py"]
 
 
 def check_prerequisites(state: Dict[str, Any], artifact: str) -> List[str]:
@@ -317,7 +521,8 @@ def find_skill_root(snapshot_dir: Path) -> Path:
 
 
 def parse_frontmatter(text: str) -> Dict[str, str]:
-    """最小 frontmatter 解析：支持单行 key: value 与 |/> 块标量，不假装完整 YAML"""
+    """最小 frontmatter 解析：支持 UTF-8 BOM、单行 key: value 与 |/> 块标量，不假装完整 YAML"""
+    text = text.lstrip("\ufeff")
     if not text.startswith("---"):
         return {}
     parts = text.split("---", 2)
@@ -403,17 +608,24 @@ def resolve_workspace(explicit_path: Optional[str] = None) -> Path:
 
 
 def compute_dir_hash(directory: Path) -> str:
-    """计算目录全量确定性 SHA-256 哈希，用于验证不可变快照完整性"""
+    """计算目录全量确定性 SHA-256 哈希（含分隔符与 symlink 异常指纹），用于验证不可变快照完整性"""
     hasher = hashlib.sha256()
     for root, dirs, files in os.walk(directory):
         dirs.sort()
         files.sort()
+        for dname in list(dirs):
+            dpath = Path(root) / dname
+            if dpath.is_symlink():
+                rel = dpath.relative_to(directory).as_posix()
+                hasher.update(f"SLD\0{rel}\0{os.readlink(dpath)}\0".encode("utf-8", errors="surrogateescape"))
         for fname in files:
             fpath = Path(root) / fname
-            if fpath.is_symlink():
-                continue
             rel = fpath.relative_to(directory).as_posix()
-            hasher.update(rel.encode("utf-8"))
+            if fpath.is_symlink():
+                hasher.update(f"SLF\0{rel}\0{os.readlink(fpath)}\0".encode("utf-8", errors="surrogateescape"))
+                continue
+            size = fpath.stat().st_size
+            hasher.update(f"F\0{len(rel)}:{rel}\0{size}\0".encode("utf-8"))
             with open(fpath, "rb") as f:
                 while chunk := f.read(65536):
                     hasher.update(chunk)
@@ -421,27 +633,43 @@ def compute_dir_hash(directory: Path) -> str:
 
 
 def safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
-    """安全解压 ZIP：防护 Zip Slip、符号链接与解压炸弹"""
+    """安全解压 ZIP：防护 Zip Slip（含反斜杠）、符号链接与基于实际解压字节流的解压炸弹"""
     dest_resolved = dest_dir.resolve()
     with zipfile.ZipFile(zip_path, "r") as zf:
         members = zf.infolist()
         if len(members) > MAX_ZIP_FILES:
             raise ValueError(f"ZIP 文件数超限: {len(members)} > {MAX_ZIP_FILES}")
         total_bytes = 0
+        validated: List[Tuple[zipfile.ZipInfo, Path]] = []
         for member in members:
+            raw_name = member.filename
+            if "\\" in raw_name or raw_name.startswith("/") or re.match(r"^[a-zA-Z]:", raw_name):
+                raise ValueError(f"检测到非法 ZIP 路径字符: {raw_name}")
+            if ".." in PurePosixPath(raw_name).parts:
+                raise ValueError(f"检测到非法 ZIP 路径穿越: {raw_name}")
+            if (member.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError(f"ZIP 包含符号链接，拒绝解压: {raw_name}")
             if member.is_dir():
                 continue
             if member.file_size > MAX_ZIP_MEMBER_BYTES:
-                raise ValueError(f"ZIP 单文件超过大小限制: {member.filename}")
-            total_bytes += member.file_size
-            if total_bytes > MAX_ZIP_TOTAL_BYTES:
-                raise ValueError("ZIP 解压后总大小超过限制")
-            if (member.external_attr >> 16) & 0o170000 == 0o120000:
-                raise ValueError(f"ZIP 包含符号链接，拒绝解压: {member.filename}")
-            target_path = (dest_resolved / member.filename).resolve()
-            if not str(target_path).startswith(str(dest_resolved) + os.sep) and target_path != dest_resolved:
-                raise ValueError(f"检测到非法 ZIP 路径穿越: {member.filename}")
-        zf.extractall(dest_resolved)
+                raise ValueError(f"ZIP 单文件超过大小限制: {raw_name}")
+            target_path = (dest_resolved / raw_name).resolve()
+            if not target_path.is_relative_to(dest_resolved) or target_path == dest_resolved:
+                raise ValueError(f"检测到非法 ZIP 路径穿越: {raw_name}")
+            validated.append((member, target_path))
+
+        for member, target_path in validated:
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            member_bytes = 0
+            with zf.open(member, "r") as src, open(target_path, "wb") as dst:
+                while chunk := src.read(65536):
+                    member_bytes += len(chunk)
+                    total_bytes += len(chunk)
+                    if member_bytes > MAX_ZIP_MEMBER_BYTES:
+                        raise ValueError(f"ZIP 单文件实际解压大小超限: {member.filename}")
+                    if total_bytes > MAX_ZIP_TOTAL_BYTES:
+                        raise ValueError("ZIP 实际解压后总大小超过限制")
+                    dst.write(chunk)
 
 
 def _safe_ignore(directory: str, names: List[str]) -> set:
@@ -486,9 +714,11 @@ def parse_git_source_url(source: str) -> Tuple[str, Optional[str], Optional[str]
             repo_url = f"{parsed.scheme}://{parsed.netloc}/{owner_repo}.git"
             return repo_url, ref, subpath
 
-    # GitHub (含 GHE) /owner/repo/(tree|blob)/<branch>/<subpath>
-    if len(raw_parts) >= 4 and raw_parts[2] in {"tree", "blob"} and (
-        "github" in host or len(raw_parts) >= 4
+    # GitHub (含 GHE/GitLab 无 - 分隔符镜像) /owner/repo/(tree|blob)/<branch>/<subpath>
+    if (
+        len(raw_parts) >= 4
+        and raw_parts[2] in {"tree", "blob"}
+        and any(key in host for key in ("github", "gitlab", "gitea", "gitee", "git."))
     ):
         owner, repo, kind, ref = raw_parts[0], raw_parts[1].removesuffix(".git"), raw_parts[2], raw_parts[3]
         tail = raw_parts[4:]
@@ -517,21 +747,35 @@ def derive_source_slug(source: str) -> str:
     return p.name or "skill"
 
 
-def _clone_git_repo(repo_url: str, dest_dir: Path, ref: Optional[str]) -> None:
+def _git_current_ref(repo_dir: Path) -> Optional[str]:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=repo_dir, check=True, capture_output=True, text=True, timeout=10,
+        )
+        name = proc.stdout.strip()
+        return name if name and name != "HEAD" else None
+    except (subprocess.SubprocessError, OSError):
+        return None
+
+
+def _clone_git_repo(repo_url: str, dest_dir: Path, ref: Optional[str]) -> Tuple[bool, Optional[str]]:
     git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     base_cmd = [
         "git", "clone", "--depth", "1",
         "-c", "core.hooksPath=/dev/null",
         "-c", "core.symlinks=false",
     ]
+    used_fallback = False
     if ref:
         try:
             subprocess.run(
                 [*base_cmd, "--branch", ref, "--", repo_url, str(dest_dir)],
                 check=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90, env=git_env,
             )
-            return
+            return False, ref
         except subprocess.CalledProcessError:
+            used_fallback = True
             if dest_dir.exists():
                 shutil.rmtree(dest_dir, ignore_errors=True)
                 dest_dir.mkdir(parents=True, exist_ok=True)
@@ -539,6 +783,7 @@ def _clone_git_repo(repo_url: str, dest_dir: Path, ref: Optional[str]) -> None:
         [*base_cmd, "--", repo_url, str(dest_dir)],
         check=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90, env=git_env,
     )
+    return used_fallback, _git_current_ref(dest_dir)
 
 
 def ingest_source(source: str, original_dir: Path, snapshot_dir: Path) -> Dict[str, Any]:
@@ -551,13 +796,16 @@ def ingest_source(source: str, original_dir: Path, snapshot_dir: Path) -> Dict[s
         repo_url, ref, subpath = parse_git_source_url(source)
         if repo_url != source:
             meta["source_repo"] = repo_url
-        if ref:
-            meta["source_ref"] = ref
         if subpath:
             meta["source_subpath"] = subpath
             with tempfile.TemporaryDirectory() as tmp_clone_dir:
                 tmp_clone = Path(tmp_clone_dir)
-                _clone_git_repo(repo_url, tmp_clone, ref)
+                used_fallback, actual_ref = _clone_git_repo(repo_url, tmp_clone, ref)
+                if actual_ref:
+                    meta["source_ref"] = actual_ref
+                if used_fallback:
+                    meta["source_ref_requested"] = ref
+                    meta["source_ref_fallback"] = True
                 clone_root = tmp_clone.resolve()
                 target = (clone_root / subpath).resolve()
                 if target != clone_root and not target.is_relative_to(clone_root):
@@ -569,7 +817,12 @@ def ingest_source(source: str, original_dir: Path, snapshot_dir: Path) -> Dict[s
                     ignore=_safe_ignore,
                 )
         else:
-            _clone_git_repo(repo_url, original_dir, ref)
+            used_fallback, actual_ref = _clone_git_repo(repo_url, original_dir, ref)
+            if actual_ref:
+                meta["source_ref"] = actual_ref
+            if used_fallback:
+                meta["source_ref_requested"] = ref
+                meta["source_ref_fallback"] = True
             git_dir = original_dir / ".git"
             if git_dir.exists():
                 shutil.rmtree(git_dir)
@@ -716,13 +969,44 @@ def _call_qualname(node: ast.AST) -> str:
     return ""
 
 
+def _build_import_aliases(tree: ast.AST) -> Dict[str, str]:
+    """提取 import / from ... import 别名映射，防止通过别名绕过 AST 安全规则"""
+    aliases: Dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".", 1)[0]
+                target = alias.name if alias.asname else bound
+                aliases[bound] = target
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                bound = alias.asname or alias.name
+                aliases[bound] = f"{node.module}.{alias.name}"
+    return aliases
+
+
+def _resolve_call_name(node: ast.AST, aliases: Dict[str, str]) -> str:
+    raw = _call_qualname(node)
+    if not raw:
+        return ""
+    if raw in aliases:
+        return aliases[raw]
+    parts = raw.split(".", 1)
+    if parts[0] in aliases:
+        return f"{aliases[parts[0]]}.{parts[1]}" if len(parts) > 1 else aliases[parts[0]]
+    return raw
+
+
 def _scan_python_ast(text: str, rel: str, role: str) -> Tuple[List[Dict[str, Any]], bool]:
-    """确定性 Python AST 安全扫描：区分真实代码调用与注释/字符串字面量"""
+    """确定性 Python AST 安全扫描：解析导入别名并区分真实代码调用与注释/字符串字面量"""
     try:
         tree = ast.parse(text, filename=rel)
     except SyntaxError:
         return [], False
 
+    aliases = _build_import_aliases(tree)
     lines = text.splitlines()
     alerts: List[Dict[str, Any]] = []
 
@@ -742,7 +1026,7 @@ def _scan_python_ast(text: str, rel: str, role: str) -> Tuple[List[Dict[str, Any
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        qname = _call_qualname(node.func)
+        qname = _resolve_call_name(node.func, aliases)
         if not qname:
             continue
 
@@ -814,10 +1098,17 @@ def run_static_scan(snapshot_dir: Path) -> Dict[str, Any]:
     read_errors: List[Dict[str, str]] = []
     frontmatter: Dict[str, str] = {}
 
+    snap_resolved = snapshot_dir.resolve()
     skill_root = find_skill_root(snapshot_dir)
     skill_root_rel = skill_root.relative_to(snapshot_dir).as_posix() or "."
-    skill_md_path = (skill_root / "SKILL.md").resolve()
-    skill_md_rel = skill_md_path.relative_to(snapshot_dir.resolve()).as_posix() if skill_md_path.is_file() else None
+    raw_skill_md = skill_root / "SKILL.md"
+    skill_md_path: Optional[Path] = None
+    skill_md_rel: Optional[str] = None
+    if not raw_skill_md.is_symlink() and raw_skill_md.is_file():
+        resolved_md = raw_skill_md.resolve()
+        if resolved_md.is_relative_to(snap_resolved):
+            skill_md_path = resolved_md
+            skill_md_rel = resolved_md.relative_to(snap_resolved).as_posix()
 
     for root, dirs, files in os.walk(snapshot_dir):
         dirs.sort()
@@ -834,7 +1125,7 @@ def run_static_scan(snapshot_dir: Path) -> Dict[str, Any]:
 
             if suffix in TEXT_EXTS:
                 try:
-                    text = fpath.read_text(encoding="utf-8", errors="ignore")
+                    text = fpath.read_text(encoding="utf-8-sig", errors="ignore")
                     est_tokens = _estimate_tokens(text)
                     lines = text.splitlines()
 
@@ -971,8 +1262,12 @@ def build_inventory(snapshot_dir: Path) -> Dict[str, Any]:
     snap_resolved = snapshot_dir.resolve()
     skill_root = find_skill_root(snapshot_dir)
     skill_root_rel = skill_root.relative_to(snapshot_dir).as_posix() or "."
-    skill_md_path = (skill_root / "SKILL.md").resolve()
-    skill_md_rel = skill_md_path.relative_to(snap_resolved).as_posix() if skill_md_path.is_file() else None
+    raw_skill_md = skill_root / "SKILL.md"
+    skill_md_rel: Optional[str] = None
+    if not raw_skill_md.is_symlink() and raw_skill_md.is_file():
+        resolved_md = raw_skill_md.resolve()
+        if resolved_md.is_relative_to(snap_resolved):
+            skill_md_rel = resolved_md.relative_to(snap_resolved).as_posix()
 
     files: List[Dict[str, Any]] = []
     references: List[Dict[str, Any]] = []
@@ -1113,10 +1408,13 @@ def validate_json_schema(data: Any, schema: Dict[str, Any], path: str = "$") -> 
             errors.append(f"{path}: 字符串长度或有效内容不满最小长度 {min_len}")
 
     if isinstance(data, (int, float)) and not isinstance(data, bool):
-        if "minimum" in schema and data < schema["minimum"]:
-            errors.append(f"{path}: 值 {data} 小于最小值 {schema['minimum']}")
-        if "maximum" in schema and data > schema["maximum"]:
-            errors.append(f"{path}: 值 {data} 大于最大值 {schema['maximum']}")
+        if isinstance(data, float) and (math.isnan(data) or math.isinf(data)):
+            errors.append(f"{path}: 不允许非有限数值 ({data})")
+        else:
+            if "minimum" in schema and data < schema["minimum"]:
+                errors.append(f"{path}: 值 {data} 小于最小值 {schema['minimum']}")
+            if "maximum" in schema and data > schema["maximum"]:
+                errors.append(f"{path}: 值 {data} 大于最大值 {schema['maximum']}")
 
     if isinstance(data, dict):
         for req in schema.get("required", []):
@@ -1204,7 +1502,7 @@ def suggest_profile(static_data: Dict[str, Any], inventory_data: Optional[Dict[s
 
 
 def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
-    """确定性综合 static/mechanism/system_model/review 产出一致的采用建议（防自相矛盾）"""
+    """确定性综合 static/mechanism/system_model/review/evaluation 产出一致的采用建议（防未实测误推 adopt）"""
     def _load(key: str) -> Optional[Dict[str, Any]]:
         fname, _ = ARTIFACT_MAP[key]
         p = project_dir / "artifacts" / fname
@@ -1214,6 +1512,12 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
     mc = _load("mechanism")
     sm = _load("system_model")
     rv = _load("review")
+    ev = _load("evaluation")
+
+    eval_mode = ((ev or {}).get("task_benchmarks") or {}).get("evaluation_mode")
+    value_gain = (ev or {}).get("value_gain")
+    testability_tier = ((ev or {}).get("testability") or {}).get("tier")
+    has_real_eval = eval_mode in {"executed", "partial_executed"}
 
     if not rv:
         return {
@@ -1221,6 +1525,8 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
             "headline": "已完成静态扫描，等待深入审查",
             "reasons": [],
             "reconciled": False,
+            "evaluation_mode": eval_mode,
+            "value_gain": value_gain,
         }
 
     tb = (st or {}).get("token_budget", {})
@@ -1250,18 +1556,27 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
                 global_paths.append(str(s))
 
     reasons: List[str] = []
-    if p0_solid > 0 or quadrant == "high_risk":
+    if p0_solid > 0 or quadrant == "high_risk" or value_gain == "regression":
         if p0_solid > 0:
             reasons.append(f"{p0_solid} 项已确认/高风险阻断问题")
+        if value_gain == "regression":
+            reasons.append("实测表现不如裸跑（regression）")
         if p1_solid > 0:
             reasons.append(f"{p1_solid} 项用前留意项")
         if bloat:
             reasons.append(f"入口偏重（{entry_tokens:,}t）")
+        headline = (
+            "实测效果不如裸跑，建议暂缓采用或移除"
+            if value_gain == "regression" and p0_solid == 0 and quadrant != "high_risk"
+            else "存在阻断级风险，建议暂缓采用"
+        )
         return {
             "recommendation": "hold",
-            "headline": "存在阻断级风险，建议暂缓采用",
+            "headline": headline,
             "reasons": reasons,
             "reconciled": True,
+            "evaluation_mode": eval_mode,
+            "value_gain": value_gain,
         }
 
     if bloat:
@@ -1272,6 +1587,17 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
         reasons.append(f"{p1_solid} 项用前留意项")
     if global_paths:
         reasons.append("含全局配置改动能力")
+    if not ev:
+        reasons.append("尚未完成效果对照实测")
+    elif not has_real_eval:
+        if testability_tier == "external_gated":
+            reasons.append("依赖外部授权，尚未真机验证效果")
+        else:
+            reasons.append("仅完成静态/模拟推演，未做真实对照")
+    elif value_gain == "neutral":
+        reasons.append("实测与裸跑差异不明显（neutral）")
+    elif value_gain in {"unverified", "pending_external"}:
+        reasons.append("实测增效结论待补全")
 
     if reasons or quadrant in {"over_engineered", "inconclusive"}:
         if bloat and p1_solid > 0:
@@ -1280,6 +1606,14 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
             headline = "存在待核实的高危假设，建议验证后再用"
         elif p1_solid > 0:
             headline = f"有价值，但有 {p1_solid} 项边界问题需用前留意"
+        elif value_gain == "neutral":
+            headline = "安全但实测与裸跑差异不大，按需保留"
+        elif not ev or not has_real_eval:
+            headline = (
+                "静态健康，但依赖外部授权待手动验货"
+                if testability_tier == "external_gated"
+                else "静态健康，建议先跑真实对照再决定留用"
+            )
         elif bloat:
             headline = "有价值，但常驻上下文开销偏高"
         elif quadrant == "inconclusive":
@@ -1293,13 +1627,20 @@ def compute_adoption_verdict(project_dir: Path) -> Dict[str, Any]:
             "headline": headline,
             "reasons": reasons,
             "reconciled": True,
+            "evaluation_mode": eval_mode,
+            "value_gain": value_gain,
         }
 
+    gain_note = "已实测确认提效" if value_gain in {"significant_gain", "modest_gain"} else (
+        "已完成半程实测" if eval_mode == "partial_executed" else "已完成实测对照"
+    )
     return {
         "recommendation": "adopt",
-        "headline": "结构清晰稳健，可直接投入使用",
-        "reasons": [f"常驻仅 {entry_tokens:,}t", "无阻断或用前留意风险"],
+        "headline": "结构清晰且已实测验证，推荐留用",
+        "reasons": [gain_note, f"常驻仅 {entry_tokens:,}t", "无阻断或用前留意风险"],
         "reconciled": True,
+        "evaluation_mode": eval_mode,
+        "value_gain": value_gain,
     }
 
 
@@ -1327,7 +1668,7 @@ def generate_unified_diff(snapshot_dir: Path, working_dir: Path) -> Dict[str, An
 
 
 def build_final_report(project_dir: Path, state: Dict[str, Any]) -> str:
-    """确定性汇总所有已通过校验的 v4.0 JSON，生成 8 章节一致的终稿 Markdown 报告"""
+    """确定性汇总所有已通过校验的 v4.1 JSON，生成 8 章节一致的终稿 Markdown 报告"""
     def load_art(key: str) -> Optional[Dict[str, Any]]:
         fname, _ = ARTIFACT_MAP[key]
         p = project_dir / "artifacts" / fname
@@ -1446,6 +1787,13 @@ def build_final_report(project_dir: Path, state: Dict[str, Any]) -> str:
             f"- **引用完整性**：死链 `{len(st.get('dead_links', []))}` 个 · 未被主文件引用的孤立文件 `{len(orphans)}` 个",
             f"- **安全预扫预警**：共 `{len(alerts)}` 条（AST 语义命中 `{ast_count}` / 正则命中 `{regex_count}`）· 读取失败 `{len(st.get('read_errors', []))}` 个",
         ])
+        non_py = _non_python_scripts(st)
+        if non_py:
+            sample = ", ".join(f"`{p}`" for p in non_py[:6])
+            more = f" 等 {len(non_py)} 个" if len(non_py) > 6 else ""
+            lines.append(
+                f"- **静态扫描局限**：以下非 Python 脚本仅经正则匹配（AST 语义分析仅覆盖 `.py`），可能存在混淆或间接调用漏报：{sample}{more}"
+            )
     else:
         lines.append("- *尚未完成静态扫描*")
 
@@ -1569,46 +1917,88 @@ def build_final_report(project_dir: Path, state: Dict[str, Any]) -> str:
         bench = ev.get("task_benchmarks", {})
         rt = ev.get("runtime_validation", {})
         mode = bench.get("evaluation_mode", "simulated")
-        mode_label = "真实执行" if mode == "executed" else "模拟/设计对比（非真实运行）"
-        lines.extend([
-            f"- **综合评测结论**：{ev.get('overall_verdict', '-')}",
-            f"- **触发测试**：共 {len(ev.get('trigger_tests', []))} 条用例",
-        ])
+        mode_labels = {
+            "executed": "真实执行（端到端实测）",
+            "partial_executed": "半程实测（前置提示词与方案层已真实执行，外部平台调用已预留）",
+            "simulated": "模拟/设计对比（非真实运行）",
+        }
+        mode_label = mode_labels.get(mode, mode)
+        tier_labels = {
+            "self_contained": "可直测（不依赖外部授权）",
+            "partial_prompt_only": "半程可测（可测前置提示词，第三方调用预留）",
+            "external_gated": "外部受限（依赖授权或第三方平台，未强跑）",
+        }
+        lines.append(f"- **综合评测结论**：{ev.get('overall_verdict', '-')}")
+        gain_labels = {
+            "significant_gain": "明显提效（值得留用）",
+            "modest_gain": "略有帮助（按需留用）",
+            "neutral": "与裸跑差异不大",
+            "regression": "不如裸跑（建议移除或重做）",
+            "pending_external": "核心流程已跑，外部步骤待验",
+            "unverified": "尚未实测判定",
+        }
+        if ev.get("value_gain"):
+            vg = ev["value_gain"]
+            lines.append(f"- **实测增效判断**：`{vg}` — {gain_labels.get(vg, vg)}")
+        testability = ev.get("testability")
+        if isinstance(testability, dict):
+            tier = testability.get("tier", "")
+            lines.append(f"- **可测性分级**：`{tier}` — {tier_labels.get(tier, tier)}")
+            if testability.get("tested_scope"):
+                lines.append(f"  - 可测范围：{testability['tested_scope']}")
+            for blk in testability.get("external_blockers") or []:
+                lines.append(f"  - 外部阻塞：{blk}")
+            for chk in testability.get("manual_checklist") or []:
+                lines.append(f"  - 人工补测：{chk}")
+        lines.append(f"- **触发测试**：共 {len(ev.get('trigger_tests', []))} 条用例")
         for tc in ev.get("trigger_tests", []):
             lines.append(f"  - `{tc.get('case_id')}` (期望触发={tc.get('expected_trigger')}) -> `{tc.get('actual_assessment')}`：{tc.get('prompt', '-')}")
         lines.append(f"- **任务基准对比**：`{mode}` — {mode_label}，共 {len(bench.get('cases', []))} 条用例")
         for c in bench.get("cases", []):
             lines.append(f"  - **[{c.get('case_type', '?')}]** {c.get('prompt', '-')} | Baseline: {c.get('baseline', {}).get('turns', 0)}轮/~{c.get('baseline', {}).get('est_tokens', 0)} tok -> Target: {c.get('target', {}).get('turns', 0)}轮/~{c.get('target', {}).get('est_tokens', 0)} tok")
             lines.append(f"    - 差异：{c.get('delta_analysis', '-')}")
+            if c.get("run_record"):
+                lines.append(f"    - 实测记录：`{c['run_record']}`")
+            if c.get("external_step_note"):
+                lines.append(f"    - 外部预留说明：{c['external_step_note']}")
         rt_status = rt.get("verification_status", "not_assessed")
         lines.append(f"- **运行时验证**：状态 `{rt_status}` · 环境 `{rt.get('environment', '-')}` · 实测用例 {len(rt.get('cases', []))} 条")
+        for rc in rt.get("cases", []):
+            lines.append(f"  - `{rc.get('case_id', '?')}` (`{rc.get('case_type', '?')}`) · 记录 `{rc.get('run_record', '-')}` · 结果：{rc.get('result', '-')}")
     else:
         ev_stage = state["stages"].get("evaluation", {})
         lines.append(f"- *状态：`{ev_stage.get('status', 'pending')}`（{ev_stage.get('reason', '未执行评测，不得宣称已验证实际效果')}）*")
 
     # 7. 生态冲突与优化回归对比
     lines.extend(["", "## 7. 生态冲突与优化回归对比"])
-    if ev:
-        eco = ev.get("ecosystem", {})
-        compared = eco.get("compared_projects", [])
-        conflicts = eco.get("conflicts", [])
-        lines.append(f"- **生态对比范围**：{', '.join(f'`{p}`' for p in compared) if compared else '未指定同域对比项目'}")
-        if conflicts:
-            for c in conflicts:
-                lines.append(f"  - **[{c.get('conflict_type', '?')}][{c.get('severity', '?')}] vs `{c.get('target_project', '?')}`**：{c.get('description', '-')}（建议：{c.get('resolution', '-')}）")
+    if ev and isinstance(ev.get("ecosystem"), dict):
+        eco = ev["ecosystem"]
+        compared = eco.get("compared_projects") or []
+        conflicts = eco.get("conflicts") or []
+        if compared or conflicts:
+            lines.append(f"- **生态对比范围**：{', '.join(f'`{p}`' for p in compared) if compared else '未指定同域对比项目'}")
+            if conflicts:
+                for c in conflicts:
+                    lines.append(f"  - **[{c.get('conflict_type', '?')}][{c.get('severity', '?')}] vs `{c.get('target_project', '?')}`**：{c.get('description', '-')}（建议：{c.get('resolution', '-')}）")
+            else:
+                lines.append("- 未发现与已对比项目的触发/作用域/规则冲突。")
         else:
-            lines.append("- 未发现与已对比项目的触发/作用域/规则冲突。")
+            lines.append("- 单 Skill 闭环分析，未启用同域生态对比。")
     else:
-        lines.append("- *未提交生态对比记录*")
+        lines.append("- 单 Skill 闭环分析，未启用同域生态对比。")
 
     if ver:
+        v_scope = ver.get("verification_scope", "static_only")
+        v_scope_label = "静态 + 运行时回归" if v_scope == "static_plus_runtime" else "仅静态回归（未关联修改后实测记录）"
         lines.append(
-            f"- **优化回归验证**：变更文件 {len(ver.get('changed_files', []))} 个；"
+            f"- **优化回归验证**：范围 `{v_scope}`（{v_scope_label}）；变更文件 {len(ver.get('changed_files', []))} 个；"
             f"入口 Token 变化 `{ver.get('entry_tokens_delta', 0):+d}`；"
             f"总 Token 变化 `{ver.get('total_tokens_delta', 0):+d}`；"
             f"死链变化 `{ver.get('dead_links_delta', 0):+d}`；"
             f"安全预警变化 `{ver.get('security_alerts_delta', 0):+d}`。"
         )
+        if ver.get("runtime_warning"):
+            lines.append(f"  - ⚠️ {ver['runtime_warning']}")
 
     # 8. 证据登记索引与报告完整性边界
     lines.extend(["", "## 8. 证据登记索引与报告完整性边界"])
@@ -1663,6 +2053,17 @@ def sync_workspace_index(ws: Path, project_id: str, state: Dict[str, Any], proje
         total_tokens = tb.get("total_tokens", st.get("total_est_tokens", 0))
         sec_alerts = len(st.get("security_alerts", []))
 
+    testability_tier, evaluation_mode, value_gain = "", "", ""
+    eval_file = project_dir / "artifacts" / ARTIFACT_MAP["evaluation"][0]
+    if eval_file.exists():
+        ev = read_json(eval_file)
+        if isinstance(ev.get("testability"), dict):
+            testability_tier = str(ev["testability"].get("tier") or "")
+        if isinstance(ev.get("task_benchmarks"), dict):
+            evaluation_mode = str(ev["task_benchmarks"].get("evaluation_mode") or "")
+        if ev.get("value_gain"):
+            value_gain = str(ev["value_gain"])
+
     rec_verdict = compute_adoption_verdict(project_dir)
     ws_data["projects"][project_id] = {
         "project_id": project_id,
@@ -1684,6 +2085,9 @@ def sync_workspace_index(ws: Path, project_id: str, state: Dict[str, Any], proje
             "p1_issues": p1_count,
             "verdict_quadrant": verdict,
             "recommendation": rec_verdict.get("recommendation"),
+            "testability_tier": testability_tier or None,
+            "evaluation_mode": evaluation_mode or None,
+            "value_gain": value_gain or None,
         },
     }
 

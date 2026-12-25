@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Skill Analyzer v4.0 统一命令行入口
-涵盖完整生命周期：init / inventory / status / commit / skip / approve / diff / verify / report / list / viewer
+Skill Analyzer v4.1 统一命令行入口
+涵盖完整生命周期：init / inventory / status / record-run / commit / skip / approve / diff / verify / report / list / profiles / classify / template / viewer
 """
 
 import argparse
@@ -35,6 +35,7 @@ from core import (
     next_actionable_stage,
     now_iso,
     read_json,
+    record_runtime_run,
     referenced_evidence_ids,
     required_stages,
     resolve_workspace,
@@ -44,7 +45,9 @@ from core import (
     validate_evidence_refs,
     validate_execution_claims,
     validate_json_schema,
+    validate_mechanism_v41,
     validate_profile_checks,
+    validate_run_records,
 )
 from viewer_server import start_viewer_server
 
@@ -221,6 +224,14 @@ def cmd_commit(args):
             print(json.dumps({"status": "schema_error", "errors": errors}, ensure_ascii=False, indent=2))
             sys.exit(1)
 
+    warnings = []
+    if args.artifact == "mechanism":
+        mech_errors, mech_warnings = validate_mechanism_v41(draft_data)
+        if mech_errors:
+            print(json.dumps({"status": "schema_error", "errors": mech_errors}, ensure_ascii=False, indent=2))
+            sys.exit(1)
+        warnings.extend(mech_warnings)
+
     if args.artifact == "review":
         issue_ids = [i.get("id") for i in draft_data.get("issues", [])]
         duplicates = sorted({x for x in issue_ids if issue_ids.count(x) > 1})
@@ -257,10 +268,20 @@ def cmd_commit(args):
 
     evidence_errors = [] if args.artifact == "evidence" else validate_evidence_refs(draft_data, pdir)
     execution_errors = validate_execution_claims(draft_data, pdir, args.artifact)
-    if evidence_errors or execution_errors:
+    run_record_errors = validate_run_records(draft_data, pdir) if args.artifact == "evaluation" else []
+    deep_errors = []
+    if args.artifact == "evaluation" and state.get("analysis_level") == "deep":
+        tier = (draft_data.get("testability") or {}).get("tier")
+        eval_mode = (draft_data.get("task_benchmarks") or {}).get("evaluation_mode")
+        rt_status = (draft_data.get("runtime_validation") or {}).get("verification_status")
+        if tier != "external_gated" and eval_mode == "simulated" and rt_status == "not_assessed":
+            deep_errors.append(
+                "analysis_level=deep 要求完成真实运行或半程实测；如确因外部授权受限无法执行，请将 testability.tier 显式标为 external_gated 并填写 external_blockers"
+            )
+    if evidence_errors or execution_errors or run_record_errors or deep_errors:
         print(json.dumps({
             "status": "evidence_error",
-            "errors": evidence_errors + execution_errors,
+            "errors": evidence_errors + execution_errors + run_record_errors + deep_errors,
         }, ensure_ascii=False, indent=2))
         sys.exit(1)
 
@@ -273,7 +294,6 @@ def cmd_commit(args):
         "evidence_refs": len(collect_evidence_ids(draft_data)),
     })
     sync_workspace_index(ws, args.project_id, state, pdir)
-    warnings = []
     if args.artifact == "review":
         mech_file = pdir / "artifacts" / ARTIFACT_MAP["mechanism"][0]
         if mech_file.exists():
@@ -295,6 +315,49 @@ def cmd_commit(args):
     if warnings:
         payload["warnings"] = warnings
     print(json.dumps(payload, ensure_ascii=False))
+
+
+def cmd_record_run(args):
+    """安全保存实测输出到 runs/ 并自动追加登记一条 kind=runtime 证据"""
+    ws = resolve_workspace(args.workspace)
+    pdir, _, state = _load_project(ws, args.project_id)
+    if compute_dir_hash(pdir / "source" / "snapshot") != state["source_meta"]["snapshot_hash"]:
+        sys.exit("致命错误：source/snapshot 哈希校验失败，拒绝录入实测记录！")
+
+    if bool(args.file) == bool(args.stdin):
+        sys.exit("错误：必须二选一指定 --file <路径> 或 --stdin")
+
+    if args.file:
+        src = Path(args.file).expanduser().resolve()
+        if not src.is_file():
+            sys.exit(f"错误：找不到运行输出文件 {src}")
+        content = src.read_bytes()
+        ext = args.ext or (src.suffix if src.suffix else ".md")
+    else:
+        content = sys.stdin.buffer.read()
+        ext = args.ext or ".md"
+
+    if not content:
+        sys.exit("错误：运行记录内容为空")
+
+    try:
+        res = record_runtime_run(
+            pdir,
+            state,
+            name=args.name,
+            content=content,
+            ext=ext,
+            summary=args.summary or "",
+            command=args.command or "",
+            evidence_id=args.evidence_id,
+            confidence=args.confidence,
+        )
+    except ValueError as exc:
+        print(json.dumps({"status": "record_error", "error": str(exc)}, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    sync_workspace_index(ws, args.project_id, state, pdir)
+    print(json.dumps({"status": "ok", "project_id": args.project_id, **res}, ensure_ascii=False, indent=2))
 
 
 def cmd_skip(args):
@@ -372,12 +435,58 @@ def cmd_verify(args):
     total_before = before_tb.get("total_tokens", before.get("total_est_tokens", 0))
     total_after = after_tb.get("total_tokens", after.get("total_est_tokens", 0))
 
+    linked_runs = []
+    explicit_run = getattr(args, "run_record", None)
+    if explicit_run:
+        run_errs = validate_run_records({"runtime_validation": {"cases": [{"run_record": explicit_run}]}}, pdir)
+        if run_errs:
+            print(json.dumps({"status": "evidence_error", "errors": run_errs}, ensure_ascii=False, indent=2))
+            sys.exit(1)
+        linked_runs.append(explicit_run)
+    else:
+        runs_dir = (pdir / "runs").resolve()
+        # 按不可变审计日志 events.jsonl 的严格因果顺序判定：仅收集最后一次 improvement_approved 之后的 run_recorded
+        # 不受文件拷贝/mtime 重置或同一秒内时间戳精度影响
+        events_file = pdir / "events.jsonl"
+        post_approve_recorded = []
+        if events_file.is_file():
+            seen_approve = False
+            for raw_line in events_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                raw_line = raw_line.strip()
+                if not raw_line:
+                    continue
+                try:
+                    evt = json.loads(raw_line)
+                except json.JSONDecodeError:
+                    continue
+                etype = evt.get("event_type")
+                if etype == "improvement_approved":
+                    seen_approve = True
+                    post_approve_recorded = []
+                    continue
+                if etype == "run_recorded" and seen_approve:
+                    rec_rel = (evt.get("detail") or {}).get("run_record")
+                    if not isinstance(rec_rel, str) or not rec_rel.startswith("runs/"):
+                        continue
+                    target = (pdir / rec_rel).resolve()
+                    if target.is_relative_to(runs_dir) and target.is_file():
+                        post_approve_recorded.append(rec_rel)
+        linked_runs = sorted(set(post_approve_recorded))
+
+    verification_scope = "static_plus_runtime" if linked_runs else "static_only"
+    runtime_warning = None
+    if diff_res["changed_files"] and not linked_runs:
+        runtime_warning = "本次 verify 仅完成了静态回归检查，尚未关联修改后的实测记录（可用 cli.py record-run 后传 --run-record 补齐运行时回归）"
+
     verify_data = {
         "schema_version": SCHEMA_VERSION,
         "project_id": state["project_id"],
         "generated_at": now_iso(),
         "analysis_scope": state["analysis_level"],
         "verified_at": now_iso(),
+        "verification_scope": verification_scope,
+        "runtime_records": linked_runs,
+        "runtime_warning": runtime_warning,
         "changed_files": diff_res["changed_files"],
         "entry_tokens_before": entry_before,
         "entry_tokens_after": entry_after,
@@ -394,6 +503,7 @@ def cmd_verify(args):
     state["stages"]["verify"] = {"status": "completed", "updated_at": now_iso()}
     atomic_write_json(state_file, state)
     append_event(pdir, "verification_completed", "cli", {
+        "verification_scope": verification_scope,
         "entry_tokens_delta": verify_data["entry_tokens_delta"],
         "total_tokens_delta": verify_data["total_tokens_delta"],
     })
@@ -518,6 +628,7 @@ def cmd_template(args):
 
 def cmd_viewer(args):
     ws = resolve_workspace(args.workspace)
+    print("[提示] 此命令启动内置轻量独立 Viewer（纯标准库只读版）。如在 Workbench 仓库内使用新版档案展示台，请直接启动前端工作台。")
     start_viewer_server(ws, args.port, open_browser=not args.no_open)
 
 
@@ -567,8 +678,22 @@ def main():
     p_diff.add_argument("--workspace")
     p_diff.set_defaults(func=cmd_diff)
 
-    p_verify = sub.add_parser("verify", help="对 working-copy 执行静态回归对比")
+    p_rec = sub.add_parser("record-run", help="保存实测输出至 runs/ 并自动登记 kind=runtime 证据")
+    p_rec.add_argument("project_id")
+    p_rec.add_argument("--name", required=True, help="运行记录短名称（如 case1-target）")
+    p_rec.add_argument("--file", help="实测输出文件路径（与 --stdin 二选一）")
+    p_rec.add_argument("--stdin", action="store_true", help="从标准输入读取实测输出")
+    p_rec.add_argument("--ext", help="覆盖扩展名（.md/.txt/.json/.jsonl/.log）")
+    p_rec.add_argument("--summary", help="一句话观察摘要")
+    p_rec.add_argument("--command", help="可选：实际执行的命令")
+    p_rec.add_argument("--evidence-id", help="可选：指定未使用的 evidence_id（默认自动递增 EV-Rn）")
+    p_rec.add_argument("--confidence", choices=["high", "medium", "low"], default="high")
+    p_rec.add_argument("--workspace")
+    p_rec.set_defaults(func=cmd_record_run)
+
+    p_verify = sub.add_parser("verify", help="对 working-copy 执行静态回归对比（可选关联运行时记录）")
     p_verify.add_argument("project_id")
+    p_verify.add_argument("--run-record", help="可选：显式关联修改后的实测记录路径（runs/...）")
     p_verify.add_argument("--workspace")
     p_verify.set_defaults(func=cmd_verify)
 

@@ -30,7 +30,7 @@ export function ThemeSwitcher({ value, dark, onChange }: ThemeSwitcherProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="切换视觉方向"
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
       >
         <Palette className="h-3.5 w-3.5 text-brand" />
         <span className="hidden sm:inline">{current.label}</span>
@@ -40,14 +40,14 @@ export function ThemeSwitcher({ value, dark, onChange }: ThemeSwitcherProps) {
         {open && (
           <motion.div
             role="menu"
-            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
             className="ds-float absolute right-0 z-50 mt-2 w-64 origin-top-right p-1.5"
           >
-            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-ink-muted">
-              视觉语言 · 实时切换
+            <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-medium tracking-[0.12em] uppercase text-ink-faint">
+              Visual Direction
             </div>
             <div className="space-y-0.5">
               {THEME_OPTIONS.map((opt) => {
@@ -65,21 +65,21 @@ export function ThemeSwitcher({ value, dark, onChange }: ThemeSwitcherProps) {
                     }}
                     className={`flex w-full items-center gap-3 rounded-inner px-2.5 py-2 text-left transition-colors ${
                       active
-                        ? 'bg-brand-soft text-ink'
-                        : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                        ? 'bg-surface-subtle text-ink'
+                        : 'text-ink-secondary hover:bg-surface-subtle/60 hover:text-ink'
                     }`}
                   >
                     <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-line"
                       style={{ backgroundColor: bg }}
                     >
                       <span
-                        className="h-3 w-3 rounded-full"
+                        className="h-2.5 w-2.5 rounded-full"
                         style={{ backgroundColor: accent }}
                       />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                      <div className="flex items-baseline gap-1.5 text-xs font-semibold text-ink">
                         <span>{opt.label}</span>
                         <span className="font-mono text-[10px] font-normal text-ink-faint">
                           {opt.fontHint}

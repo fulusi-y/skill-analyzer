@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -13,9 +13,12 @@ import {
   SkipForward,
 } from 'lucide-react';
 import {
+  EVAL_MODE_LABELS,
   EVENT_TYPE_LABELS,
   REQUIRED_BY_LEVEL,
   STAGE_LABELS,
+  TESTABILITY_SHORT_LABELS,
+  VALUE_GAIN_LABELS,
 } from '@/src/constants/labels';
 import { EASE_OUT_EXPO } from '@/src/constants/motion';
 import { deriveCapabilities } from '@/src/lib/capabilities';
@@ -40,25 +43,21 @@ interface DecisionViewProps {
 const SAFETY_META = {
   safe: {
     label: '可放心用',
-    dotClass: 'bg-ok',
     textClass: 'text-ok',
     Icon: ShieldCheck,
   },
   caution: {
     label: '用前留意',
-    dotClass: 'bg-warn',
     textClass: 'text-warn',
     Icon: ShieldAlert,
   },
   hold: {
     label: '建议先排查',
-    dotClass: 'bg-err',
     textClass: 'text-err',
     Icon: ShieldAlert,
   },
   pending: {
     label: '待深入体检',
-    dotClass: 'bg-ink-faint',
     textClass: 'text-ink-secondary',
     Icon: Clock,
   },
@@ -80,7 +79,6 @@ export function DecisionView({
 
   const [copiedPrompt, setCopiedPrompt] = useState<string | null>(null);
   const [provenanceOpen, setProvenanceOpen] = useState(false);
-  const [heroSpot, setHeroSpot] = useState({ x: 50, y: 18, active: false });
 
   const capabilities = useMemo(() => deriveCapabilities(st, mc, sm), [st, mc, sm]);
   const guide = useMemo(
@@ -89,6 +87,24 @@ export function DecisionView({
   );
   const safety = SAFETY_META[guide.safetyLevel];
   const SafetyIcon = safety.Icon;
+
+  const evalMode = ev?.task_benchmarks?.evaluation_mode;
+  const hasRealEval = evalMode === 'executed' || evalMode === 'partial_executed';
+  const valueGain = ev?.value_gain;
+  const testabilityTier = ev?.testability?.tier;
+  const primaryDelta = ev?.task_benchmarks?.cases?.[0]?.delta_analysis;
+
+  const setupNeeds = useMemo(() => {
+    const reqs: string[] = [];
+    for (const cap of capabilities) {
+      if (cap.level === 'none') continue;
+      if (cap.key === 'secrets') reqs.push('账号/密钥');
+      else if (cap.key === 'shell') reqs.push('本地命令');
+      else if (cap.key === 'network') reqs.push('联网调用');
+      else if (cap.key === 'global_config') reqs.push('改全局配置');
+    }
+    return reqs;
+  }, [capabilities]);
 
   const required = REQUIRED_BY_LEVEL[state.analysis_level] || REQUIRED_BY_LEVEL.standard;
   const completedCount = required.filter((k) => state.stages?.[k]?.status === 'completed').length;
@@ -104,67 +120,62 @@ export function DecisionView({
     }
   };
 
-  const handleHeroMove = (e: MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    setHeroSpot({
-      x: ((e.clientX - rect.left) / rect.width) * 100,
-      y: ((e.clientY - rect.top) / rect.height) * 100,
-      active: true,
-    });
-  };
-
   return (
-    <div className="space-y-9 pb-8">
-      {/* 1. Hero — 功能主角：一句话看懂它能帮我做什么 + 输入/产出/安不安全 */}
+    <div className="space-y-14 pb-8">
+      {/* 1. Asymmetric Editorial Masthead Spread — Open Canvas, Zero Outer Card Soup */}
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
-        onMouseMove={handleHeroMove}
-        onMouseLeave={() => setHeroSpot((prev) => ({ ...prev, active: false }))}
-        className="relative overflow-hidden rounded-[22px] border border-line bg-surface px-7 py-8 sm:px-10 sm:py-10"
-        style={{ boxShadow: 'var(--ds-shadow-panel)' }}
+        transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+        className="grid gap-10 border-b border-line pb-12 lg:grid-cols-12 lg:gap-12"
       >
-        <div
-          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-          style={{
-            opacity: heroSpot.active ? 0.9 : 0.36,
-            background: `radial-gradient(580px circle at ${heroSpot.x}% ${heroSpot.y}%, var(--ds-bloom-1), transparent 65%)`,
-          }}
-          aria-hidden="true"
-        />
-
-        <div className="relative flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
-          <div className="min-w-0 max-w-3xl">
+        <div className="flex flex-col justify-between gap-8 lg:col-span-7 xl:col-span-8">
+          <div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-ink-muted">
               <span className={`inline-flex items-center gap-1.5 font-semibold ${safety.textClass}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${safety.dotClass}`} />
-                {safety.label}
+                <SafetyIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{safety.label}</span>
               </span>
               {guide.subDescription && (
                 <>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{guide.subDescription}</span>
+                  <span aria-hidden="true" className="text-ink-faint">
+                    ·
+                  </span>
+                  <span className="max-w-xl">{guide.subDescription}</span>
                 </>
               )}
             </div>
 
-            <h2 className="mt-3.5 font-display text-[clamp(1.5rem,2.7vw,2.15rem)] leading-[1.24] font-bold tracking-[-0.025em] text-ink">
+            <h2 className="mt-5 font-display text-[clamp(1.6rem,2.85vw,2.4rem)] leading-[1.24] font-semibold tracking-[-0.025em] text-ink">
               {guide.oneLiner}
             </h2>
 
             {guide.bestFor.length > 0 && (
-              <p className="mt-3.5 max-w-2xl text-sm leading-[1.75] text-ink-secondary">
-                常见场景：{guide.bestFor.slice(0, 2).join('；')}。
+              <p className="mt-5 max-w-2xl text-[14px] leading-[1.85] text-ink-secondary">
+                常见适用场景：{guide.bestFor.slice(0, 2).join('；')}。
+              </p>
+            )}
+            {primaryDelta && (
+              <p className="mt-3 max-w-2xl border-l-2 border-brand/40 pl-3.5 text-[13px] leading-[1.7] text-ink-secondary">
+                <span className="font-medium text-ink">用 vs 不用：</span>
+                {primaryDelta}
               </p>
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('cases')}
+              className="ds-btn-primary inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-control px-5 text-xs font-medium"
+            >
+              <span>看效果对照</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               onClick={onOpenSkillReader}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface-solid px-4 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink"
+              className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-control border border-line-strong bg-surface px-4 text-xs font-medium text-ink-secondary transition-colors hover:border-ink hover:text-ink"
             >
               <span>阅读说明原文</span>
               <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
@@ -172,88 +183,118 @@ export function DecisionView({
             <button
               type="button"
               onClick={() => onOpenGuide('breakdown')}
-              className="ds-btn-primary inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control px-4 text-xs font-medium"
+              className="inline-flex h-10 items-center gap-1 whitespace-nowrap px-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
             >
               <span>看核心流程</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3 w-3 opacity-70" />
             </button>
           </div>
         </div>
 
-        {/* Input → Output → Safety Strip */}
-        <div className="relative mt-9 grid gap-7 border-t border-line pt-7 md:grid-cols-3 md:gap-0">
-          <div className="md:pr-7">
-            <div className="text-[11px] font-medium text-ink-muted">你只需要提供</div>
-            <div className="mt-1.5 font-display text-base leading-snug font-semibold text-ink">
+        {/* Right Margin Ledger — Clean Hairline Summary (Input / Output / Safety) */}
+        <dl className="flex flex-col justify-center divide-y divide-line border-t border-line pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10 xl:col-span-4">
+          <div className="pb-5">
+            <dt className="text-[11px] font-medium tracking-[0.06em] text-ink-faint">
+              你只需要提供
+            </dt>
+            <dd className="mt-1.5 text-[15px] leading-snug font-semibold text-ink">
               {guide.inputs[0]}
-            </div>
+            </dd>
             {guide.inputs[1] && (
-              <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                或：{guide.inputs[1]}
-              </p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">或：{guide.inputs[1]}</p>
             )}
           </div>
 
-          <div className="md:border-l md:border-line md:px-7">
-            <div className="text-[11px] font-medium text-ink-muted">它会帮你产出</div>
-            <div className="mt-1.5 font-display text-base leading-snug font-semibold text-ink">
+          <div className="py-5">
+            <dt className="text-[11px] font-medium tracking-[0.06em] text-ink-faint">
+              它会帮你产出
+            </dt>
+            <dd className="mt-1.5 text-[15px] leading-snug font-semibold text-ink">
               {guide.outputs[0]}
-            </div>
+            </dd>
             {guide.outputs[1] && (
-              <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                 以及：{guide.outputs[1]}
               </p>
             )}
           </div>
 
-          <div className="md:border-l md:border-line md:pl-7">
-            <div className="text-[11px] font-medium text-ink-muted">安不安全</div>
-            <div
-              className={`mt-1.5 inline-flex items-center gap-1.5 font-display text-base leading-snug font-semibold ${safety.textClass}`}
+          <div className="pt-5">
+            <dt className="text-[11px] font-medium tracking-[0.06em] text-ink-faint">
+              效果验证与使用门槛
+            </dt>
+            <dd
+              className={`mt-1.5 text-[15px] leading-snug font-semibold ${
+                valueGain === 'regression'
+                  ? 'text-err'
+                  : hasRealEval
+                    ? 'text-ok'
+                    : 'text-ink-secondary'
+              }`}
             >
-              <SafetyIcon className="h-4 w-4 shrink-0" />
-              <span>{guide.safetyHeadline}</span>
+              {valueGain && valueGain !== 'unverified'
+                ? VALUE_GAIN_LABELS[valueGain] || valueGain
+                : evalMode
+                  ? EVAL_MODE_LABELS[evalMode] || evalMode
+                  : '尚未完成效果对照'}
+            </dd>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              {testabilityTier ? `${TESTABILITY_SHORT_LABELS[testabilityTier] || testabilityTier} · ` : ''}
+              {setupNeeds.length > 0 ? `需留意：${setupNeeds.join(' / ')}` : '无需额外账号或命令行'}
+              {' · '}
+              <span className={safety.textClass}>{guide.safetyHeadline}</span>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button
+                type="button"
+                onClick={() => onNavigateTab('cases')}
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand transition-opacity hover:opacity-80"
+              >
+                <span>查看实测对照</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAudit('issues')}
+                className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+              >
+                <span>安全详情</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenAudit('issues')}
-              className="mt-2.5 flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-            >
-              <span>查看安全与质量详情</span>
-              <ArrowRight className="h-3 w-3" />
-            </button>
           </div>
-        </div>
+        </dl>
       </motion.section>
 
-      {/* 2. 核心流程 — 直接前置到首页，纯白话 3~5 步，不露内部 ID 或代码行号 */}
+      {/* 2. Architectural Typographic Flow Rail — Open Horizon, Zero Boxed Cards */}
       {guide.simpleFlow.length > 0 && (
         <motion.section
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.34, delay: 0.04, ease: EASE_OUT_EXPO }}
-          className="space-y-4 px-1"
+          transition={{ duration: 0.36, delay: 0.05, ease: EASE_OUT_EXPO }}
+          className="space-y-7"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h3 className="font-display text-base font-bold tracking-tight text-ink">
+              <h3 className="font-display text-lg font-semibold tracking-tight text-ink">
                 它分哪几步帮你完成
               </h3>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                不用管背后怎么写代码，按顺序了解它会做什么事。
+              <p className="mt-1 text-xs text-ink-muted">
+                跳过实现细节，按顺序了解从输入到交付的完整过程。
               </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenGuide('breakdown')}
-              className="whitespace-nowrap text-xs font-medium text-brand hover:underline"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-brand transition-opacity hover:opacity-80"
             >
-              查看每步详情 →
+              <span>展开每步详情</span>
+              <ArrowRight className="h-3 w-3" />
             </button>
           </div>
 
-          <div
-            className={`grid gap-3 md:gap-0 ${
+          <ol
+            className={`grid gap-x-8 gap-y-8 ${
               guide.simpleFlow.length <= 2
                 ? 'grid-cols-1 sm:grid-cols-2'
                 : guide.simpleFlow.length === 3
@@ -264,71 +305,76 @@ export function DecisionView({
             }`}
           >
             {guide.simpleFlow.slice(0, 5).map((step, idx, arr) => (
-              <div
-                key={`${idx}-${step.title}`}
-                className="relative flex items-stretch md:pr-4 last:md:pr-0"
-              >
+              <li key={`${idx}-${step.title}`} className="group">
                 <button
                   type="button"
                   onClick={() => onOpenGuide('breakdown')}
-                  className="group flex w-full flex-col justify-between rounded-panel border border-line bg-surface p-4 text-left transition-all hover:border-line-strong hover:bg-surface-solid"
+                  className="flex h-full w-full flex-col text-left"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-brand">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      {idx < arr.length - 1 && (
-                        <ArrowRight
-                          className="hidden h-3.5 w-3.5 text-ink-faint transition-transform group-hover:translate-x-0.5 md:block"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <div className="mt-2.5 text-sm font-semibold text-ink">{step.title}</div>
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                      {step.description}
-                    </p>
+                  {/* Numbered node + continuous architectural hairline */}
+                  <div className="flex items-center gap-3 pb-4">
+                    <span className="font-mono text-2xl font-light tracking-tight tabular-nums text-ink-faint transition-colors duration-200 group-hover:text-brand">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`h-px flex-1 transition-colors duration-200 ${
+                        idx < arr.length - 1
+                          ? 'bg-line-strong group-hover:bg-brand/45'
+                          : 'bg-line'
+                      }`}
+                      aria-hidden="true"
+                    />
                   </div>
+                  <h4 className="text-[14px] leading-snug font-semibold text-ink transition-colors group-hover:text-brand">
+                    {step.title}
+                  </h4>
+                  <p className="mt-2 text-xs leading-[1.75] text-ink-secondary">
+                    {step.description}
+                  </p>
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </motion.section>
       )}
 
-      {/* 3. 怎么直接跟它说 + 用前小提醒 */}
+      {/* 3. Asymmetric Pull-Quote Prompts + Open Readiness Checklist */}
       <motion.section
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, delay: 0.08, ease: EASE_OUT_EXPO }}
-        className="grid gap-10 border-t border-b border-line px-1 py-8 lg:grid-cols-12 lg:gap-12"
+        transition={{ duration: 0.36, delay: 0.08, ease: EASE_OUT_EXPO }}
+        className="grid gap-12 border-t border-b border-line py-11 lg:grid-cols-12"
       >
         <div className="lg:col-span-7">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-ink">怎么直接跟它说</h3>
+          <div className="flex items-baseline justify-between gap-4">
+            <h3 className="font-display text-base font-semibold tracking-tight text-ink">
+              怎么直接跟它说
+            </h3>
             <button
               type="button"
-              onClick={() => onOpenAudit('evals')}
-              className="whitespace-nowrap text-xs font-medium text-brand hover:underline"
+              onClick={() => onNavigateTab('cases')}
+              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-brand hover:opacity-80"
             >
-              更多测试示例 →
+              <span>查看全部对照用例</span>
+              <ArrowRight className="h-3 w-3" />
             </button>
           </div>
 
           {guide.examplePrompts.length > 0 ? (
-            <div className="mt-3.5 space-y-2">
+            <div className="mt-5 divide-y divide-line-subtle">
               {guide.examplePrompts.slice(0, 2).map((prompt, idx) => (
-                <div
+                <blockquote
                   key={idx}
-                  className="flex items-start justify-between gap-3 rounded-control border border-line bg-surface px-4 py-3 text-xs"
+                  className="group flex items-start justify-between gap-5 py-5 first:pt-2 last:pb-1"
                 >
-                  <span className="min-w-0 flex-1 leading-relaxed text-ink">“{prompt}”</span>
+                  <p className="font-serif-accent text-[17px] leading-[1.65] text-ink">
+                    “{prompt}”
+                  </p>
                   <button
                     type="button"
                     onClick={() => handleCopyPrompt(prompt)}
                     aria-label="复制示例"
-                    className="shrink-0 rounded p-1 text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+                    className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
                   >
                     {copiedPrompt === prompt ? (
                       <Check className="h-3.5 w-3.5 text-ok" />
@@ -336,33 +382,35 @@ export function DecisionView({
                       <Copy className="h-3.5 w-3.5" />
                     )}
                   </button>
-                </div>
+                </blockquote>
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-xs text-ink-muted">暂未整理示例提示语。</p>
+            <p className="mt-4 text-xs text-ink-muted">暂未整理示例提示语。</p>
           )}
 
           {guide.avoidPromptNote && (
-            <p className="mt-3 truncate text-xs text-ink-muted" title={guide.avoidPromptNote}>
+            <p className="mt-4 text-xs leading-relaxed text-ink-muted">
               这些情况不用找它：{guide.avoidPromptNote}
             </p>
           )}
         </div>
 
-        <div className="space-y-4 lg:col-span-5 lg:border-l lg:border-line lg:pl-10">
+        <div className="flex flex-col justify-between gap-6 border-t border-line pt-8 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-12">
           <div>
-            <h3 className="text-sm font-semibold text-ink">用前小提醒</h3>
-            <dl className="mt-3.5 space-y-3 text-xs">
-              <div className="flex items-baseline justify-between gap-4">
+            <h3 className="font-display text-base font-semibold tracking-tight text-ink">
+              用前小提醒
+            </h3>
+            <dl className="mt-5 divide-y divide-line-subtle text-xs">
+              <div className="flex items-baseline justify-between gap-6 py-3 first:pt-0">
                 <dt className="shrink-0 text-ink-muted">额外装软件吗</dt>
                 <dd className="min-w-0 text-right font-medium text-ink">{guide.installNeed}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-4">
+              <div className="flex items-baseline justify-between gap-6 py-3">
                 <dt className="shrink-0 text-ink-muted">会不会改文件</dt>
                 <dd className="min-w-0 text-right text-ink-secondary">{guide.fileImpact}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-4">
+              <div className="flex items-baseline justify-between gap-6 py-3 last:pb-0">
                 <dt className="shrink-0 text-ink-muted">会不会联网</dt>
                 <dd className="min-w-0 text-right text-ink-secondary">{guide.networkImpact}</dd>
               </div>
@@ -372,7 +420,7 @@ export function DecisionView({
           <button
             type="button"
             onClick={() => onOpenAudit('permissions')}
-            className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+            className="inline-flex w-fit items-center gap-1 text-xs font-medium text-brand hover:opacity-80"
           >
             <span>查看详细权限与安全说明</span>
             <ArrowRight className="h-3 w-3" />
@@ -380,138 +428,153 @@ export function DecisionView({
         </div>
       </motion.section>
 
-      {/* 4. 进阶入口 — 给开发者与想深入学习的人 */}
-      <nav
-        aria-label="深入了解与技术入口"
-        className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs text-ink-muted"
-      >
-        <span className="text-ink-faint">想深入了解或做技术把关？</span>
-        <button
-          type="button"
-          onClick={() => onOpenGuide('crafts')}
-          className="font-medium text-ink-secondary transition-colors hover:text-brand"
+      {/* 4. Curatorial Deeper Reading Index */}
+      <div className="space-y-8">
+        <nav
+          aria-label="深入了解与技术入口"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
-          设计亮点与技巧 →
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenGuide('diagrams')}
-          className="font-medium text-ink-secondary transition-colors hover:text-brand"
-        >
-          技术架构图 →
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenAudit('issues')}
-          className="font-medium text-ink-secondary transition-colors hover:text-brand"
-        >
-          风险体检与实测 →
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigateTab('files')}
-          className="font-medium text-ink-secondary transition-colors hover:text-brand"
-        >
-          源码与体积分布 →
-        </button>
-      </nav>
-
-      {/* 5. 分析溯源 — 默认折叠，保留完整工程可追溯性 */}
-      <section className="overflow-hidden rounded-panel border border-line bg-surface/50">
-        <button
-          type="button"
-          onClick={() => setProvenanceOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-xs text-ink-muted transition-colors hover:bg-surface-hover/60"
-        >
-          <span className="tabular-nums">
-            分析记录与数据来源 · {completedCount + skippedCount}/{required.length} 阶段已完成 ·{' '}
-            {project.snapshot_intact === true
-              ? '快照校验完整'
-              : project.snapshot_intact === false
-                ? '快照校验异常'
-                : '快照未校验'}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-              provenanceOpen ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-        <AnimatePresence initial={false}>
-          {provenanceOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-              className="overflow-hidden"
+          {(
+            [
+              {
+                num: '01',
+                title: '设计亮点与技巧',
+                desc: '拆解最值得复用的编写手法',
+                onClick: () => onOpenGuide('crafts'),
+              },
+              {
+                num: '02',
+                title: '技术架构图',
+                desc: '交互式画布查看流程与关系',
+                onClick: () => onOpenGuide('diagrams'),
+              },
+              {
+                num: '03',
+                title: '风险体检与实测',
+                desc: '核查安全边界与实测表现',
+                onClick: () => onOpenAudit('issues'),
+              },
+              {
+                num: '04',
+                title: '源码与体积分布',
+                desc: '目录结构、预扫与 Token 占比',
+                onClick: () => onNavigateTab('files'),
+              },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.num}
+              type="button"
+              onClick={item.onClick}
+              className="group border-b border-line pb-4 text-left transition-colors hover:border-ink"
             >
-              <div className="space-y-5 border-t border-line p-5 text-xs">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                  {['static', ...required, 'verify'].map((stageKey) => {
-                    const info = state.stages?.[stageKey] || { status: 'pending' };
-                    const done = info.status === 'completed';
-                    const skipped = info.status === 'skipped';
-                    return (
-                      <div key={stageKey} className="rounded-inner bg-surface-subtle px-3 py-2">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="truncate text-[11px] font-medium text-ink">
-                            {STAGE_LABELS[stageKey] || stageKey}
-                          </span>
-                          {done ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
-                          ) : skipped ? (
-                            <SkipForward className="h-3.5 w-3.5 shrink-0 text-warn" />
-                          ) : (
-                            <Clock className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
-                          )}
+              <div className="flex items-center justify-between text-[11px] font-mono text-ink-faint">
+                <span className="tabular-nums">{item.num}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink" />
+              </div>
+              <div className="mt-2 text-[13px] font-semibold text-ink">{item.title}</div>
+              <div className="mt-0.5 text-xs text-ink-muted">{item.desc}</div>
+            </button>
+          ))}
+        </nav>
+
+        {/* 5. Discreet Collapsible Provenance Ledger */}
+        <section className="pt-2">
+          <button
+            type="button"
+            onClick={() => setProvenanceOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 border-b border-line-subtle py-2.5 text-left text-xs text-ink-muted transition-colors hover:text-ink"
+          >
+            <span className="tabular-nums">
+              分析记录与数据来源 · {completedCount + skippedCount}/{required.length} 阶段已完成 ·{' '}
+              {project.snapshot_intact === true
+                ? '快照校验完整'
+                : project.snapshot_intact === false
+                  ? '快照校验异常'
+                  : '快照未校验'}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                provenanceOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          <AnimatePresence initial={false}>
+            {provenanceOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 py-6 text-xs">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+                    {['static', ...required, 'verify'].map((stageKey) => {
+                      const info = state.stages?.[stageKey] || { status: 'pending' };
+                      const done = info.status === 'completed';
+                      const skipped = info.status === 'skipped';
+                      return (
+                        <div key={stageKey} className="border-t border-line pt-2.5">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="truncate text-[11px] font-medium text-ink">
+                              {STAGE_LABELS[stageKey] || stageKey}
+                            </span>
+                            {done ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
+                            ) : skipped ? (
+                              <SkipForward className="h-3.5 w-3.5 shrink-0 text-warn" />
+                            ) : (
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+                            )}
+                          </div>
+                          <div className="mt-1 text-[10px] text-ink-muted">
+                            {done ? '已完成' : skipped ? '已跳过' : '未开始'}
+                          </div>
                         </div>
-                        <div className="mt-1 text-[10px] text-ink-muted">
-                          {done ? '已完成' : skipped ? '已跳过' : '未开始'}
-                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="grid gap-8 border-t border-line-subtle pt-5 lg:grid-cols-2">
+                    <dl className="space-y-2.5">
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-ink-muted">导入源</dt>
+                        <dd className="truncate font-mono text-ink-secondary">
+                          {state.source_meta.source_origin}
+                        </dd>
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="grid gap-5 border-t border-line-subtle pt-4 lg:grid-cols-2">
-                  <dl className="space-y-2">
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-ink-muted">导入源</dt>
-                      <dd className="truncate font-mono text-ink-secondary">
-                        {state.source_meta.source_origin}
-                      </dd>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-ink-muted">快照指纹</dt>
+                        <dd className="truncate font-mono text-ink-secondary">
+                          {state.source_meta.snapshot_hash}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="max-h-40 divide-y divide-line-subtle overflow-y-auto">
+                      {[...events]
+                        .reverse()
+                        .slice(0, 6)
+                        .map((e, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between gap-2 py-1.5 first:pt-0"
+                          >
+                            <span className="text-ink-secondary">
+                              {EVENT_TYPE_LABELS[e.event_type] || e.event_type}
+                            </span>
+                            <span className="font-mono text-[10px] tabular-nums text-ink-faint">
+                              {formatShortTime(e.timestamp)}
+                            </span>
+                          </div>
+                        ))}
                     </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-ink-muted">快照指纹</dt>
-                      <dd className="truncate font-mono text-ink-secondary">
-                        {state.source_meta.snapshot_hash}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="max-h-40 divide-y divide-line-subtle overflow-y-auto">
-                    {[...events]
-                      .reverse()
-                      .slice(0, 6)
-                      .map((e, i) => (
-                        <div
-                          key={i}
-                          className="flex items-center justify-between gap-2 py-1.5 first:pt-0"
-                        >
-                          <span className="text-ink-secondary">
-                            {EVENT_TYPE_LABELS[e.event_type] || e.event_type}
-                          </span>
-                          <span className="font-mono text-[10px] tabular-nums text-ink-faint">
-                            {formatShortTime(e.timestamp)}
-                          </span>
-                        </div>
-                      ))}
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+      </div>
     </div>
   );
 }

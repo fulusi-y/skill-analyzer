@@ -1,4 +1,4 @@
-# Skill Analyzer v4.0 — 分析方法论与专业审查标准
+# Skill Analyzer v4.1 — 分析方法论与专业审查标准
 
 > 目标不是泛泛复述文档，而是按“由浅入深”的三层视角看透一个 Agent Skill：**① 普通使用视角**（它到底帮我做什么、输入/产出是什么、3~5 步白话流程与装前提醒——不带工程黑话）；**② 设计理解视角**（核心解题思路、沉淀了哪些实战技巧与经验、资料如何按需分层加载）；**③ 工程审计视角**（何时被触发、占多少上下文、流程是否可控、边界是否安全、是否真实优于基线）。
 
@@ -45,7 +45,8 @@ Skill 是由入口说明书（`SKILL.md`，每次触发常驻路由与铁律）�
 ## 5. 实证与对照评测规范 (`06_evaluation.json`)
 
 - **触发精度测试（`trigger_tests`）**：至少构造正向必触、边界歧义、负向不触三类 Prompt，逐一评估 `expected_trigger` 与实际路由匹配结果。
-- **任务基准对比（`task_benchmarks`）**：在相同任务（`happy_path` / `ambiguous_input` / `edge_failure`）下对比 Baseline（无 Skill）与 Target（加载 Skill），显式标注 `evaluation_mode: "simulated" | "executed"`。
+- **任务基准对比（`task_benchmarks`）**：在相同任务（`happy_path` / `ambiguous_input` / `edge_failure`）下对比 Baseline（无 Skill）与 Target（加载 Skill），显式标注 `testability.tier`（`self_contained | partial_prompt_only | external_gated`）、`evaluation_mode: "simulated" | "partial_executed" | "executed"` 与面向决策的 `value_gain`（`significant_gain | modest_gain | neutral | regression | pending_external | unverified`）。
+- **单 Skill 闭环优先**：`ecosystem` 生态冲突排查为可选项，仅当工作区存在同域已分析项目且需要横向对比时填写。
 - **运行时验证（`runtime_validation`）**：只有当真实执行日志（`kind=runtime`）与运行环境记录齐全时，才允许标记 `runtime_verified`。
 
 ## 6. 终稿报告结构（8 章节强一致规范）

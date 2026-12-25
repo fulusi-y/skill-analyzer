@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Download, FileText } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { SafeMarkdown } from '@/src/components/common/SafeMarkdown';
 import {
   CASE_TYPE_LABELS,
@@ -8,7 +8,6 @@ import {
   TRIGGER_ASSESSMENT_LABELS,
 } from '@/src/constants/labels';
 import { EASE_OUT_EXPO, SPRING_UI, VIEW_TRANSITION } from '@/src/constants/motion';
-import { generateProjectReport } from '@/src/lib/api';
 import type { EvaluationArtifact, RunFileRecord, VerifyArtifact } from '@/src/types';
 
 interface ValidationReportTabProps {
@@ -19,7 +18,6 @@ interface ValidationReportTabProps {
   patch: string | null;
   runs: RunFileRecord[];
   report: string | null;
-  onReportGenerated: () => void;
   onSelectEvidence: (evidenceId: string) => void;
   controlledSubView?: 'validation' | 'report';
   hideSubViewTabs?: boolean;
@@ -35,7 +33,6 @@ export function ValidationReportTab({
   patch,
   runs,
   report,
-  onReportGenerated,
   onSelectEvidence,
   controlledSubView,
   hideSubViewTabs = false,
@@ -53,21 +50,6 @@ export function ValidationReportTab({
 
   const subView = controlledSubView || internalSubView;
   const setSubView = setInternalSubView;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleGenerate = async (draft: boolean) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await generateProjectReport(projectId, draft);
-      onReportGenerated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '生成报告失败');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleDownload = () => {
     if (!report) return;
@@ -133,35 +115,16 @@ export function ValidationReportTab({
             </div>
           )}
 
-          {subView === 'report' && (
+          {subView === 'report' && report && (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => handleGenerate(true)}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover disabled:opacity-50"
+                onClick={handleDownload}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-ink hover:text-ink"
               >
-                <FileText className="h-3.5 w-3.5" />
-                <span>生成草稿</span>
+                <Download className="h-3.5 w-3.5" />
+                <span>导出 .md</span>
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleGenerate(false)}
-                className="ds-btn-primary inline-flex h-8 items-center whitespace-nowrap rounded-control px-3.5 text-xs font-medium disabled:opacity-50"
-              >
-                生成正式报告
-              </button>
-              {report && (
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>导出 .md</span>
-                </button>
-              )}
             </div>
           )}
         </div>
@@ -170,19 +133,14 @@ export function ValidationReportTab({
       <AnimatePresence mode="wait">
         {subView === 'report' ? (
           <motion.div key="report" {...VIEW_TRANSITION} className="space-y-4">
-            {error && (
-              <div className="rounded-panel border border-err/30 bg-err-soft px-5 py-3 text-xs text-err">
-                {error}
-              </div>
-            )}
             {report ? (
               <article className="ds-panel px-6 py-8 sm:px-10 sm:py-10">
                 <SafeMarkdown markdown={report} />
               </article>
             ) : (
               <div className="ds-panel border-dashed p-10 text-center text-sm text-ink-muted">
-                工作区尚未生成 <code className="font-mono">FINAL_REPORT.md</code>
-                。可点击上方“生成草稿”或“生成正式报告”。
+                工作区尚未同步 <code className="font-mono">FINAL_REPORT.md</code>
+                。请在本地 Agent 中运行报告生成并同步到工作区。
               </div>
             )}
           </motion.div>
@@ -497,33 +455,36 @@ export function ValidationReportTab({
                         )}
                       </div>
 
-                      <div className="grid gap-6 px-6 py-5 lg:grid-cols-2">
-                        <div>
-                          <h3 className="font-semibold text-ink">生态冲突检查</h3>
-                          {ecosystem ? (
-                            <div className="mt-2 space-y-2">
-                              <div className="text-[11px] text-ink-muted">
-                                对比项目：{ecosystem.compared_projects.join('、') || '无'}
-                              </div>
-                              {ecosystem.conflicts.length ? (
-                                ecosystem.conflicts.map((conf, idx) => (
-                                  <div key={idx} className="border-t border-line-subtle pt-2">
-                                    <div className="font-semibold text-ink">
-                                      [{conf.severity}] {conf.conflict_type} · {conf.target_project}
+                      <div className="px-6 py-5">
+                        {ecosystem &&
+                          (ecosystem.compared_projects.length > 0 ||
+                            ecosystem.conflicts.length > 0) && (
+                            <div className="mb-5 border-b border-line-subtle pb-5">
+                              <h3 className="font-semibold text-ink">生态冲突检查</h3>
+                              <div className="mt-2 space-y-2">
+                                <div className="text-[11px] text-ink-muted">
+                                  对比项目：{ecosystem.compared_projects.join('、') || '无'}
+                                </div>
+                                {ecosystem.conflicts.length ? (
+                                  ecosystem.conflicts.map((conf, idx) => (
+                                    <div key={idx} className="border-t border-line-subtle pt-2">
+                                      <div className="font-semibold text-ink">
+                                        [{conf.severity}] {conf.conflict_type} ·{' '}
+                                        {conf.target_project}
+                                      </div>
+                                      <p className="mt-0.5 text-ink-secondary">
+                                        {conf.description}
+                                      </p>
                                     </div>
-                                    <p className="mt-0.5 text-ink-secondary">{conf.description}</p>
-                                  </div>
-                                ))
-                              ) : (
-                                <p className="text-ok">未发现显著触发词或职责冲突。</p>
-                              )}
+                                  ))
+                                ) : (
+                                  <p className="text-ok">未发现显著触发词或职责冲突。</p>
+                                )}
+                              </div>
                             </div>
-                          ) : (
-                            <p className="mt-2 text-ink-muted">暂无生态冲突数据。</p>
                           )}
-                        </div>
 
-                        <div className="lg:border-l lg:border-line-subtle lg:pl-6">
+                        <div>
                           <h3 className="font-semibold text-ink">补丁与回归对比</h3>
                           {verify ? (
                             <div className="mt-2 space-y-2.5">

@@ -1,7 +1,14 @@
 {
   "__template__": "REPLACE_ME — 删除本字段并替换所有占位符后再提交",
   "schema_version": "4.1",
-  "overall_verdict": "REPLACE_ME — 诚实概括评测结果（未实测须注明）",
+  "overall_verdict": "REPLACE_ME — 诚实概括评测结果（未实测须注明；半程实测须说明预留了哪些外部步骤）",
+  "value_gain": "unverified",
+  "testability": {
+    "tier": "self_contained",
+    "tested_scope": "REPLACE_ME — 说明当前环境下实际验证到了哪一层（可直测 / 仅前置提示词 / 外部受限）",
+    "external_blockers": [],
+    "manual_checklist": []
+  },
   "trigger_tests": [
     {
       "case_id": "TR-1",
@@ -26,16 +33,20 @@
           "est_tokens": 0,
           "tool_calls": 0,
           "trajectory_summary": "REPLACE_ME — 裸模型执行路径",
-          "output_snippet": "REPLACE_ME — 裸模型产出摘要"
+          "output_snippet": "REPLACE_ME — 裸模型产出摘要",
+          "full_output": "REPLACE_ME — 可选：裸模型完整产出 Markdown（用于同题对照展示）"
         },
         "target": {
           "turns": 0,
           "est_tokens": 0,
           "tool_calls": 0,
           "trajectory_summary": "REPLACE_ME — 使用 Skill 执行路径",
-          "output_snippet": "REPLACE_ME — 使用 Skill 产出摘要"
+          "output_snippet": "REPLACE_ME — 使用 Skill 产出摘要",
+          "full_output": "REPLACE_ME — 可选：使用 Skill 完整产出 Markdown（半程实测请在此保留生成的提示词或方案）"
         },
         "delta_analysis": "REPLACE_ME — 关键收益与成本差异",
+        "run_record": "REPLACE_ME — 可选（不用可删）：先用 cli.py record-run 生成的 runs/ 路径",
+        "external_step_note": "REPLACE_ME — 可选（不用可删）：预留的外部平台调用说明",
         "evidence_ids": [
           "EV-1"
         ]
@@ -46,9 +57,5 @@
     "verification_status": "not_assessed",
     "environment": "REPLACE_ME — 运行环境说明",
     "cases": []
-  },
-  "ecosystem": {
-    "compared_projects": [],
-    "conflicts": []
   }
 }

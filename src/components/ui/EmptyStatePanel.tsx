@@ -14,10 +14,16 @@ export function EmptyStatePanel({
   className = '',
 }: EmptyStatePanelProps) {
   return (
-    <div className={`ds-panel border-dashed p-10 text-center ${className}`}>
-      <p className="text-sm font-medium text-ink">{title}</p>
-      {description && <p className="mx-auto mt-1.5 max-w-md text-xs text-ink-muted">{description}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div
+      className={`rounded-panel border border-dashed border-line-strong px-8 py-14 text-center ${className}`}
+    >
+      <p className="font-display text-lg font-semibold tracking-tight text-ink">{title}</p>
+      {description && (
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-muted">
+          {description}
+        </p>
+      )}
+      {action && <div className="mt-6 flex justify-center">{action}</div>}
     </div>
   );
 }

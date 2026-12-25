@@ -252,13 +252,13 @@ export function SourceExplorerTab({
   ];
 
   return (
-    <div className="space-y-5 pb-8">
-      {/* 精简版单行比例 Token 预算条 */}
+    <div className="space-y-8 pb-8">
+      {/* Open-canvas proportional Token budget bar */}
       {staticData && (
-        <section className="ds-panel px-5 py-4 sm:px-6">
+        <section className="border-b border-line pb-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-semibold text-ink">Token 预算分布</span>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="font-display text-sm font-semibold text-ink">Token 预算分布</span>
               <span className="text-ink-muted tabular-nums">
                 运行时 ~{runtimeTotalTokens.toLocaleString()}t
                 {hasScopedRoot ? ` · 根目录 ${skillRoot}/` : ''}
@@ -269,8 +269,8 @@ export function SourceExplorerTab({
               <span
                 className={
                   staticData.bloat_warning
-                    ? 'ml-1.5 font-sans font-medium text-warn'
-                    : 'ml-1.5 font-sans font-medium text-ok'
+                    ? 'ml-2 font-sans font-medium text-warn'
+                    : 'ml-2 font-sans font-medium text-ok'
                 }
               >
                 {staticData.bloat_warning ? '偏高' : '健康'}
@@ -278,7 +278,7 @@ export function SourceExplorerTab({
             </div>
           </div>
 
-          <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
+          <div className="mt-3.5 flex h-1.5 w-full overflow-hidden bg-surface-subtle">
             {budgetSegments.map((seg) => (
               <div
                 key={seg.key}
@@ -289,10 +289,10 @@ export function SourceExplorerTab({
             ))}
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-ink-muted">
             {budgetSegments.map((seg) => (
               <span key={seg.key} className="inline-flex items-center gap-1.5 tabular-nums">
-                <span className={`h-2 w-2 rounded-full ${seg.dotClass}`} />
+                <span className={`h-1.5 w-1.5 ${seg.dotClass}`} />
                 <span>{seg.label}</span>
                 <span className="font-mono text-ink-secondary">~{seg.val.toLocaleString()}t</span>
               </span>
@@ -301,13 +301,9 @@ export function SourceExplorerTab({
         </section>
       )}
 
-      {/* 子视图切换条 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="源码与预扫视图"
-          className="inline-flex flex-wrap gap-0.5 rounded-control bg-surface-subtle p-1"
-        >
+      {/* Minimal underline sub-view navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle pb-3">
+        <div role="tablist" aria-label="源码与预扫视图" className="flex flex-wrap gap-6">
           {subTabs.map(({ id, label, count, icon: Icon }) => {
             const active = subView === id;
             return (
@@ -317,27 +313,27 @@ export function SourceExplorerTab({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubView(id)}
-                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-inner px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap pb-1 text-xs transition-colors ${
+                  active ? 'font-semibold text-ink' : 'font-medium text-ink-muted hover:text-ink'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="sourceSubviewPill"
-                    transition={SPRING_UI}
-                    className="absolute inset-0 rounded-inner bg-surface-solid shadow-xs"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
-                <span className="relative z-10">{label}</span>
+                <Icon className="h-3.5 w-3.5" />
+                <span>{label}</span>
                 {count !== undefined && (
                   <span
-                    className={`relative z-10 font-mono text-[10px] tabular-nums ${
+                    className={`font-mono text-[10px] tabular-nums ${
                       active ? 'text-brand' : 'text-ink-faint'
                     }`}
                   >
-                    {count}
+                    ({count})
                   </span>
+                )}
+                {active && (
+                  <motion.span
+                    layoutId="sourceSubviewLine"
+                    transition={SPRING_UI}
+                    className="absolute right-0 -bottom-[13px] left-0 h-[1.5px] bg-brand"
+                  />
                 )}
               </button>
             );
@@ -351,7 +347,7 @@ export function SourceExplorerTab({
 
       <AnimatePresence mode="wait">
         {subView === 'files' && (
-          <motion.section key="src-files" {...VIEW_TRANSITION} className="ds-panel overflow-hidden">
+          <motion.section key="src-files" {...VIEW_TRANSITION} className="ds-sheet overflow-hidden">
             {/* 单行过滤工具栏 */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -765,7 +761,7 @@ export function SourceExplorerTab({
         )}
 
         {subView === 'alerts' && (
-          <motion.section key="src-alerts" {...VIEW_TRANSITION} className="ds-panel overflow-hidden">
+          <motion.section key="src-alerts" {...VIEW_TRANSITION} className="ds-sheet overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex gap-0.5 rounded-control bg-surface-subtle p-0.5">
@@ -881,7 +877,7 @@ export function SourceExplorerTab({
         )}
 
         {subView === 'refs' && (
-          <motion.section key="src-refs" {...VIEW_TRANSITION} className="ds-panel overflow-hidden">
+          <motion.section key="src-refs" {...VIEW_TRANSITION} className="ds-sheet overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5 text-xs">
               <span className="font-semibold text-ink">文档引用拓扑</span>
               <span className="font-mono tabular-nums text-ink-muted">

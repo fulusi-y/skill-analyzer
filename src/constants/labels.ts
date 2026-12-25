@@ -258,6 +258,42 @@ export const TRIGGER_ASSESSMENT_LABELS: Record<string, string> = {
   unverified: '未实测',
 };
 
+export const TESTABILITY_LABELS: Record<string, string> = {
+  self_contained: '可直接实测',
+  partial_prompt_only: '提示词层可测（预留第三方）',
+  external_gated: '依赖外部授权',
+};
+
+export const TESTABILITY_SHORT_LABELS: Record<string, string> = {
+  self_contained: '可直测',
+  partial_prompt_only: '提示词可测',
+  external_gated: '需授权',
+};
+
+export const EVAL_MODE_LABELS: Record<string, string> = {
+  simulated: '静态推演对照',
+  partial_executed: '提示词层实测（预留第三方）',
+  executed: '端到端真实执行',
+};
+
+export const VALUE_GAIN_LABELS: Record<string, string> = {
+  significant_gain: '明显提效（值得留用）',
+  modest_gain: '略有帮助（按需留用）',
+  neutral: '与裸跑差异不大',
+  regression: '不如裸跑（建议移除）',
+  pending_external: '核心已跑，外部待验',
+  unverified: '尚未实测判定',
+};
+
+export const VALUE_GAIN_SHORT_LABELS: Record<string, string> = {
+  significant_gain: '明显提效',
+  modest_gain: '略有帮助',
+  neutral: '差异不大',
+  regression: '不如裸跑',
+  pending_external: '外部待验',
+  unverified: '待实测',
+};
+
 export const CASE_TYPE_LABELS: Record<string, string> = {
   happy_path: '常规主路径',
   ambiguous_input: '模糊输入',

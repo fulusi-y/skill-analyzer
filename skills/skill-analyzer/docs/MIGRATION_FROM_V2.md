@@ -1,4 +1,6 @@
-# v2 → v3 迁移说明
+# v2 → v3 迁移说明（历史归档）
+
+> **说明**：本文件记录 v2→v3 历史迁移（`11_verify.json` / `06_verify.json` 等均为旧编号）。当前 `v4.1` 统一使用 `00_inventory.json` – `07_verify.json`。
 
 ## 保留
 - original / snapshot / working-copy 分层。

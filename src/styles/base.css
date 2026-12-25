@@ -3,6 +3,8 @@
     font-family: var(--ds-font-body);
     color: var(--ds-ink);
     background-color: var(--ds-canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1,
@@ -12,6 +14,10 @@
   .font-display {
     font-family: var(--ds-font-display);
     text-wrap: balance;
+  }
+
+  .font-serif-accent {
+    font-family: var(--ds-font-serif);
   }
 
   code,
@@ -24,21 +30,26 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Elevated reading surface with hairline + specular top edge */
+  /* Single-elevation crisp sheet (use sparingly — never nest sheets inside sheets) */
   .ds-panel {
     background-color: var(--ds-surface);
     border: 1px solid var(--ds-border);
     border-radius: var(--ds-radius-panel);
     box-shadow: var(--ds-shadow-panel);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
   }
 
-  /* Translucent frosted chrome for rail & sticky command header */
+  /* Quiet architectural sheet without drop shadow for inline partitions */
+  .ds-sheet {
+    background-color: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-panel);
+  }
+
+  /* Whisper-quiet frosted chrome for rail & top bar */
   .ds-chrome {
     background-color: var(--ds-chrome);
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
   }
 
   /* Floating overlays: command palette, popover, modal, drawer */
@@ -55,14 +66,18 @@
     box-shadow: var(--ds-shadow-brand);
     transition:
       transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
-      background-color 140ms ease,
-      filter 140ms ease;
+      background-color 140ms ease;
   }
   .ds-btn-primary:hover:not(:disabled) {
     background-color: var(--ds-brand-hover);
   }
   .ds-btn-primary:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.985);
+  }
+
+  /* Editorial serif/display pull-quote framing without thick left accent bars */
+  .editorial-measure {
+    max-width: 68ch;
   }
 
   /* Refined scrollbar styling */

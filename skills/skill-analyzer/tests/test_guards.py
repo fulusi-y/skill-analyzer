@@ -13,11 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "scripts" / "cli.py"
 sys.path.insert(0, str(ROOT / "scripts"))
 from core import (  # noqa: E402
+    _scan_python_ast,
+    compute_dir_hash,
     derive_source_slug,
     ingest_source,
     parse_git_source_url,
     resolve_workspace,
     safe_extract_zip,
+    validate_json_schema,
 )
 
 
@@ -249,7 +252,10 @@ class TestGuards(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("kind=runtime", r.stdout)
 
-            # 追加 runtime 证据后再提交
+            # 追加真实运行记录与 runtime 证据后再提交
+            run_file = ws / "projects" / pid / "runs" / "run1.jsonl"
+            run_file.parent.mkdir(parents=True, exist_ok=True)
+            run_file.write_text('{"status":"ok"}\n', encoding="utf-8")
             ev2 = write_json(tmp_path / "ev2.json", evidence_draft([
                 source_evidence(),
                 {
@@ -591,6 +597,336 @@ class TestGuards(unittest.TestCase):
             ):
                 with self.assertRaises(ValueError):
                     ingest_source("https://github.com/o/r/tree/main/../outside", tmp_path / "o2", tmp_path / "s2")
+
+
+    def test_record_run_and_run_record_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            pid = init_quick(sample_skill(tmp_path), ws)
+
+            ev = write_json(tmp_path / "ev.json", evidence_draft([source_evidence()]))
+            run_cli(["commit", pid, "--artifact", "evidence", "--file", str(ev), "--workspace", str(ws)], check=True)
+            mech = write_json(tmp_path / "mech.json", mechanism_draft(["EV-1"]))
+            run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(mech), "--workspace", str(ws)], check=True)
+
+            # record-run 自动落盘 runs/ 并追加 EV-R1 runtime 证据
+            sample_out = tmp_path / "out.md"
+            sample_out.write_text("# Target Output\n已生成安全清理方案\n", encoding="utf-8")
+            rec_res = json.loads(run_cli([
+                "record-run", pid, "--name", "case1-target", "--file", str(sample_out),
+                "--summary", "半程方案输出", "--workspace", str(ws),
+            ], check=True).stdout)
+            self.assertEqual(rec_res["evidence_id"], "EV-R1")
+            self.assertTrue(rec_res["run_record"].startswith("runs/"))
+            self.assertTrue((ws / "projects" / pid / rec_res["run_record"]).is_file())
+
+            # 不存在的 run_record 必须拒绝
+            bad_missing = evaluation_draft(["EV-R1"], mode="partial_executed")
+            bad_missing["task_benchmarks"]["cases"][0]["run_record"] = "runs/not_exists.md"
+            r_miss = run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "ev_miss.json", bad_missing)), "--workspace", str(ws)])
+            self.assertNotEqual(r_miss.returncode, 0)
+            self.assertIn("不存在", r_miss.stdout)
+
+            # 越界路径必须拒绝
+            bad_trav = evaluation_draft(["EV-R1"], mode="partial_executed")
+            bad_trav["task_benchmarks"]["cases"][0]["run_record"] = "runs/../state.json"
+            r_trav = run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "ev_trav.json", bad_trav)), "--workspace", str(ws)])
+            self.assertNotEqual(r_trav.returncode, 0)
+            self.assertIn("非法路径", r_trav.stdout)
+
+            # 合法关联后通过
+            good_ev = evaluation_draft(["EV-R1"], mode="partial_executed")
+            good_ev["task_benchmarks"]["cases"][0]["run_record"] = rec_res["run_record"]
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "ev_ok.json", good_ev)), "--workspace", str(ws)], check=True)
+
+    def test_v41_mechanism_required_and_jargon_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            pid = init_quick(sample_skill(tmp_path), ws)
+            ev = write_json(tmp_path / "ev.json", evidence_draft([source_evidence()]))
+            run_cli(["commit", pid, "--artifact", "evidence", "--file", str(ev), "--workspace", str(ws)], check=True)
+
+            # schema_version=4.1 缺少 user_guide / profile_id / solution_approach / adoption_verdict 必须拦截
+            incomplete = mechanism_draft(["EV-1"])
+            incomplete["schema_version"] = "4.1"
+            r_inc = run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(write_json(tmp_path / "m_inc.json", incomplete)), "--workspace", str(ws)])
+            self.assertNotEqual(r_inc.returncode, 0)
+            self.assertIn("user_guide", r_inc.stdout)
+            self.assertIn("profile_id", r_inc.stdout)
+            self.assertIn("solution_approach", r_inc.stdout)
+            self.assertIn("adoption_verdict", r_inc.stdout)
+
+            # 补齐后允许提交，但 user_guide 含黑话和行号应给出 warning
+            complete = mechanism_draft(["EV-1"])
+            complete["schema_version"] = "4.1"
+            complete["profile_id"] = "adapter"
+            complete["goal"]["solution_approach"] = "分两步检查并执行清理"
+            complete["adoption_verdict"] = {"recommendation": "caution", "headline": "有风险需确认", "reasons": ["存在删除命令"]}
+            complete["user_guide"] = {
+                "one_liner": "通过 AST 检查 SKILL.md:7 帮你清理目录",
+                "simple_flow": [{"title": "检查", "description": "先确认目标路径"}],
+                "safety_note": "会删除文件，请先核对目录",
+            }
+            res = json.loads(run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(write_json(tmp_path / "m_ok.json", complete)), "--workspace", str(ws)], check=True).stdout)
+            self.assertTrue(any("user_guide" in w for w in res.get("warnings", [])))
+
+    def test_partial_executed_report_and_verify_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            skill = sample_skill(tmp_path)
+            scripts_dir = skill / "scripts"
+            scripts_dir.mkdir()
+            (scripts_dir / "helper.sh").write_text("#!/usr/bin/env bash\necho ok\n", encoding="utf-8")
+
+            pid = init_quick(skill, ws)
+            ev = write_json(tmp_path / "ev.json", evidence_draft([source_evidence()]))
+            run_cli(["commit", pid, "--artifact", "evidence", "--file", str(ev), "--workspace", str(ws)], check=True)
+            mech = write_json(tmp_path / "mech.json", mechanism_draft(["EV-1"]))
+            run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(mech), "--workspace", str(ws)], check=True)
+            rv = write_json(tmp_path / "rv.json", review_draft())
+            run_cli(["commit", pid, "--artifact", "review", "--file", str(rv), "--workspace", str(ws)], check=True)
+
+            sample_out = tmp_path / "partial.md"
+            sample_out.write_text("# Generated Prompt\n请先列出待删除文件再确认\n", encoding="utf-8")
+            rec = json.loads(run_cli([
+                "record-run", pid, "--name", "prompt-layer", "--file", str(sample_out), "--workspace", str(ws),
+            ], check=True).stdout)
+
+            ev_data = evaluation_draft([rec["evidence_id"]], mode="partial_executed")
+            ev_data["testability"] = {
+                "tier": "partial_prompt_only",
+                "tested_scope": "已实测前置提示词层，外部平台发布预留",
+                "external_blockers": ["需要第三方 API 授权"],
+                "manual_checklist": ["使用测试账号确认最终发布"],
+            }
+            ev_data["task_benchmarks"]["cases"][0]["run_record"] = rec["run_record"]
+            ev_data["task_benchmarks"]["cases"][0]["external_step_note"] = "第三方提交步骤未执行"
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "eval_p.json", ev_data)), "--workspace", str(ws)], check=True)
+
+            # approve + 修改源码，先不传 --run-record，verify 应诚实标记 static_only 并给出 warning
+            run_cli(["approve", pid, "--note", "fix", "--workspace", str(ws)], check=True)
+            wc_md = ws / "projects" / pid / "source" / "working-copy" / "SKILL.md"
+            wc_md.write_text("---\nname: demo-skill\ndescription: 安全示例技能。不用于生产备份。\n---\n# Demo\n安全列出目录\n", encoding="utf-8")
+            # 确保既有 run 文件 mtime 早于 approve（模拟改后尚未重跑）
+            old_run = ws / "projects" / pid / rec["run_record"]
+            os.utime(old_run, (old_run.stat().st_atime - 60, old_run.stat().st_mtime - 60))
+
+            v_static = json.loads(run_cli(["verify", pid, "--workspace", str(ws)], check=True).stdout)["verify"]
+            self.assertEqual(v_static["verification_scope"], "static_only")
+            self.assertTrue(v_static["runtime_warning"])
+
+            # 显式关联运行记录后，标记 static_plus_runtime
+            v_rt = json.loads(run_cli(["verify", pid, "--run-record", rec["run_record"], "--workspace", str(ws)], check=True).stdout)["verify"]
+            self.assertEqual(v_rt["verification_scope"], "static_plus_runtime")
+
+            run_cli(["report", pid, "--workspace", str(ws)], check=True)
+            report = (ws / "projects" / pid / "report" / "FINAL_REPORT.md").read_text(encoding="utf-8")
+            self.assertIn("半程实测", report)
+            self.assertIn("partial_prompt_only", report)
+            self.assertIn("需要第三方 API 授权", report)
+            self.assertIn("第三方提交步骤未执行", report)
+            self.assertIn("static_plus_runtime", report)
+            self.assertIn("静态扫描局限", report)
+            self.assertIn("helper.sh", report)
+
+
+    def test_ast_aliases_and_security_hardening(self):
+        # 1. Python from-import 与别名导入不得绕过 AST 安全规则
+        py_src = (
+            "from subprocess import run as exec_cmd\n"
+            "from os import system\n"
+            "import subprocess as sp\n"
+            "import yaml as y\n"
+            "exec_cmd('echo hi', shell=True)\n"
+            "system('ls')\n"
+            "sp.Popen(['rm', '-rf', '/tmp/x'])\n"
+            "y.load('a: 1')\n"
+        )
+        alerts, parsed = _scan_python_ast(py_src, "scripts/demo.py", "script")
+        self.assertTrue(parsed)
+        rule_ids = {a["rule_id"] for a in alerts}
+        self.assertIn("ast_subprocess_shell_true", rule_ids)
+        self.assertIn("ast_os_command", rule_ids)
+        self.assertIn("ast_dangerous_command", rule_ids)
+        self.assertIn("ast_unsafe_yaml", rule_ids)
+
+        # 2. 非 Git 站点路径含 tree/blob 不得误改写为 .git
+        non_git = "https://docs.example.com/org/product/tree/v2/guide"
+        self.assertEqual(parse_git_source_url(non_git), (non_git, None, None))
+
+        # 3. validate_json_schema 拒绝 NaN / Infinity
+        nan_errs = validate_json_schema({"x": float("nan")}, {"type": "object", "properties": {"x": {"type": "number"}}})
+        self.assertTrue(any("非有限" in e for e in nan_errs))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # 4. ZIP 反斜杠路径穿越必须被拦截
+            bs_zip = tmp_path / "bs.zip"
+            with zipfile.ZipFile(bs_zip, "w") as zf:
+                zf.writestr("..\\evil.txt", "x")
+            with self.assertRaises(ValueError):
+                safe_extract_zip(bs_zip, tmp_path / "out_bs")
+
+            # 5. compute_dir_hash 必须能检测 snapshot 新增符号链接
+            snap = tmp_path / "snap"
+            snap.mkdir()
+            (snap / "a.txt").write_text("ok", encoding="utf-8")
+            h1 = compute_dir_hash(snap)
+            (snap / "evil_link").symlink_to(tmp_path / "bs.zip")
+            h2 = compute_dir_hash(snap)
+            self.assertNotEqual(h1, h2)
+
+            # 6. BOM SKILL.md 必须能正常解析 frontmatter
+            bom_skill = tmp_path / "bom-skill"
+            bom_skill.mkdir()
+            (bom_skill / "SKILL.md").write_bytes(
+                codecs.BOM_UTF8 + "---\nname: bom-demo\ndescription: 带 BOM 的示例技能。不用于生产。\n---\n# Hi\n".encode("utf-8")
+            )
+            ws = tmp_path / "ws"
+            pid = init_quick(bom_skill, ws)
+            static = json.loads((ws / "projects" / pid / "artifacts" / "01_static.json").read_text(encoding="utf-8"))
+            self.assertEqual(static["frontmatter"].get("name"), "bom-demo")
+            self.assertTrue(static["frontmatter_audit"]["has_negative_boundary"])
+
+    def test_record_run_stage_integrity_and_deep_honesty_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            pid = init_level(sample_skill(tmp_path), ws, "deep")
+
+            # 1. 在 commit evidence 之前先跑 record-run，不得把 stages.evidence 提前标为 completed
+            out_file = tmp_path / "run_out.md"
+            out_file.write_text("# runtime output\nok\n", encoding="utf-8")
+            run_cli(["record-run", pid, "--name", "early-run", "--file", str(out_file), "--workspace", str(ws)], check=True)
+            st = json.loads(run_cli(["status", pid, "--workspace", str(ws)], check=True).stdout)
+            self.assertEqual(st["stages"]["evidence"]["status"], "pending")
+
+            # 补齐 source evidence 与 mechanism 后验证 deep 门禁
+            ev_data = evidence_draft([source_evidence()])
+            existing_ev = json.loads((ws / "projects" / pid / "artifacts" / "02_evidence.json").read_text(encoding="utf-8"))
+            ev_data["evidence"].extend(existing_ev["evidence"])
+            run_cli(["commit", pid, "--artifact", "evidence", "--file", str(write_json(tmp_path / "ev.json", ev_data)), "--workspace", str(ws)], check=True)
+            run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(write_json(tmp_path / "m.json", mechanism_draft(["EV-1"]))), "--workspace", str(ws)], check=True)
+
+            # deep 级未标 external_gated 且同时 simulated + not_assessed 必须拒绝
+            sim_eval = evaluation_draft(["EV-1"], mode="simulated", rt_status="not_assessed")
+            r_deep_bad = run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "e_bad.json", sim_eval)), "--workspace", str(ws)])
+            self.assertNotEqual(r_deep_bad.returncode, 0)
+            self.assertIn("analysis_level=deep", r_deep_bad.stdout)
+
+            # 显式标为 external_gated 则诚实放行（不逼迫造假实测）
+            gated_eval = evaluation_draft(["EV-1"], mode="simulated", rt_status="not_assessed")
+            gated_eval["testability"] = {
+                "tier": "external_gated",
+                "tested_scope": "依赖第三方 OAuth 授权，仅做静态分析",
+                "external_blockers": ["缺少 OAuth 凭证"],
+                "manual_checklist": ["接入测试账号后手工验证"],
+            }
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "e_ok.json", gated_eval)), "--workspace", str(ws)], check=True)
+
+    def test_verify_ignores_reset_mtime_via_events_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            pid = init_quick(sample_skill(tmp_path), ws)
+            out_file = tmp_path / "old.md"
+            out_file.write_text("# old run\n", encoding="utf-8")
+            rec = json.loads(run_cli(["record-run", pid, "--name", "before-approve", "--file", str(out_file), "--workspace", str(ws)], check=True).stdout)
+
+            # approve 晚于 record-run 事件发生，但故意把文件 mtime 拨到未来模拟拷盘重置
+            import time
+            time.sleep(0.05)
+            run_cli(["approve", pid, "--note", "fix", "--workspace", str(ws)], check=True)
+            wc_md = ws / "projects" / pid / "source" / "working-copy" / "SKILL.md"
+            wc_md.write_text("---\nname: demo-skill\ndescription: 安全示例技能。不用于生产备份。\n---\n# Demo\n安全列出目录\n", encoding="utf-8")
+            old_run_path = ws / "projects" / pid / rec["run_record"]
+            future = time.time() + 3600
+            os.utime(old_run_path, (future, future))
+
+            ver = json.loads(run_cli(["verify", pid, "--workspace", str(ws)], check=True).stdout)["verify"]
+            self.assertEqual(ver["verification_scope"], "static_only")
+            self.assertTrue(ver["runtime_warning"])
+
+    def test_verdict_evaluation_calibration_and_optional_ecosystem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            skill = tmp_path / "clean-skill"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text(
+                "---\nname: clean-skill\ndescription: 安全地整理 Markdown 标题层级。不用于代码重构。\n---\n# Clean\n列出并检查标题层级。\n",
+                encoding="utf-8",
+            )
+            pid = init_quick(skill, ws)
+
+            ev = write_json(tmp_path / "ev.json", evidence_draft([source_evidence(locator="SKILL.md:5")]))
+            run_cli(["commit", pid, "--artifact", "evidence", "--file", str(ev), "--workspace", str(ws)], check=True)
+
+            mech_data = mechanism_draft(["EV-1"])
+            mech_data["verdict_quadrant"] = "high_value_core"
+            mech_data["adoption_verdict"] = {
+                "recommendation": "adopt",
+                "headline": "结构清晰",
+                "reasons": ["无高危操作"],
+            }
+            run_cli(["commit", pid, "--artifact", "mechanism", "--file", str(write_json(tmp_path / "m.json", mech_data)), "--workspace", str(ws)], check=True)
+
+            clean_rv = {
+                "schema_version": "4.0",
+                "perspectives_used": ["security_boundary", "trigger_routing"],
+                "coverage": {"files_reviewed": ["SKILL.md"], "not_reviewed": [], "limitations": "测试夹具"},
+                "dimension_scores": [
+                    {"dimension": "trigger_routing", "status": "pass", "score": 5, "rationale": "边界清晰"},
+                    {"dimension": "security_boundary", "status": "pass", "score": 5, "rationale": "无危险命令"},
+                ],
+                "issues": [],
+            }
+            run_cli(["commit", pid, "--artifact", "review", "--file", str(write_json(tmp_path / "rv.json", clean_rv)), "--workspace", str(ws)], check=True)
+
+            # 1. 尚无 evaluation 时，即便静态干净也不能给 adopt，必须封顶 caution
+            st_no_eval = json.loads(run_cli(["status", pid, "--workspace", str(ws)], check=True).stdout)
+            self.assertEqual(st_no_eval["adoption_verdict"]["recommendation"], "caution")
+
+            # 2. 不含 ecosystem 的 simulated evaluation 可通过 schema，但仍封顶 caution
+            sim_eval = evaluation_draft(["EV-1"], mode="simulated", rt_status="not_assessed")
+            sim_eval.pop("ecosystem", None)
+            sim_eval["value_gain"] = "unverified"
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "e_sim.json", sim_eval)), "--workspace", str(ws)], check=True)
+            st_sim = json.loads(run_cli(["status", pid, "--workspace", str(ws)], check=True).stdout)
+            self.assertEqual(st_sim["adoption_verdict"]["recommendation"], "caution")
+            self.assertEqual(st_sim["adoption_verdict"]["value_gain"], "unverified")
+
+            # 3. value_gain=regression 时强制降为 hold
+            out_file = tmp_path / "run.md"
+            out_file.write_text("# Output\n结果\n", encoding="utf-8")
+            rec = json.loads(run_cli(["record-run", pid, "--name", "prompt-check", "--file", str(out_file), "--workspace", str(ws)], check=True).stdout)
+
+            reg_eval = evaluation_draft([rec["evidence_id"]], mode="partial_executed", rt_status="not_assessed")
+            reg_eval.pop("ecosystem", None)
+            reg_eval["value_gain"] = "regression"
+            reg_eval["task_benchmarks"]["cases"][0]["run_record"] = rec["run_record"]
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "e_reg.json", reg_eval)), "--workspace", str(ws)], check=True)
+            st_reg = json.loads(run_cli(["status", pid, "--workspace", str(ws)], check=True).stdout)
+            self.assertEqual(st_reg["adoption_verdict"]["recommendation"], "hold")
+            self.assertEqual(st_reg["adoption_verdict"]["value_gain"], "regression")
+
+            # 4. partial_executed + significant_gain 且静态干净 -> 允许 adopt，报告显示 value_gain 与精简生态提示
+            good_eval = evaluation_draft([rec["evidence_id"]], mode="partial_executed", rt_status="not_assessed")
+            good_eval.pop("ecosystem", None)
+            good_eval["value_gain"] = "significant_gain"
+            good_eval["task_benchmarks"]["cases"][0]["run_record"] = rec["run_record"]
+            run_cli(["commit", pid, "--artifact", "evaluation", "--file", str(write_json(tmp_path / "e_good.json", good_eval)), "--workspace", str(ws)], check=True)
+            st_good = json.loads(run_cli(["status", pid, "--workspace", str(ws)], check=True).stdout)
+            self.assertEqual(st_good["adoption_verdict"]["recommendation"], "adopt")
+            self.assertEqual(st_good["adoption_verdict"]["value_gain"], "significant_gain")
+
+            run_cli(["report", pid, "--workspace", str(ws)], check=True)
+            report = (ws / "projects" / pid / "report" / "FINAL_REPORT.md").read_text(encoding="utf-8")
+            self.assertIn("significant_gain", report)
+            self.assertIn("单 Skill 闭环分析，未启用同域生态对比。", report)
 
 
 if __name__ == "__main__":

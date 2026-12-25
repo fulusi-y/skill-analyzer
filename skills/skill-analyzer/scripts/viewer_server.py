@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Skill Analyzer v4.0 本地轻量 Web Viewer 服务（纯 Python 标准库）
-只读暴露工作区 JSON、快照源码、Diff 补丁与终稿报告。
+Skill Analyzer v4.1.0 本地轻量 Web Viewer 服务（纯 Python 标准库）
+只读暴露工作区 JSON、快照源码、runs/ 实测记录、Diff 补丁与终稿报告。
 """
 
 import json
@@ -78,7 +78,7 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765, open_browser: boo
                 self._send_json(data)
                 return
 
-            if path.startswith("/api/project/") and not path.endswith("/source"):
+            if path.startswith("/api/project/") and not path.endswith("/source") and not path.endswith("/run"):
                 project_id = path.split("/api/project/")[1].strip("/")
                 if not project_id or project_id in {".", ".."} or "/" in project_id or "\\" in project_id:
                     self._send_json({"error": "Invalid project id"}, 400)
@@ -101,10 +101,20 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765, open_browser: boo
                         snapshot_intact = compute_dir_hash(snapshot_dir) == expected_hash
                     except OSError:
                         snapshot_intact = None
+                runs_dir = (pdir / "runs").resolve()
+                runs_list = []
+                if runs_dir.is_dir():
+                    for f in sorted(runs_dir.rglob("*")):
+                        if f.is_symlink() or not f.is_file():
+                            continue
+                        resolved_f = f.resolve()
+                        if resolved_f.is_relative_to(runs_dir):
+                            runs_list.append(f"runs/{f.relative_to(runs_dir).as_posix()}")
                 payload = {
                     "state": state,
                     "snapshot_intact": snapshot_intact,
                     "artifacts": {},
+                    "runs": runs_list,
                     "patch": (pdir / "changes" / "fix.patch").read_text(encoding="utf-8") if (pdir / "changes" / "fix.patch").exists() else None,
                     "report": (pdir / "report" / "FINAL_REPORT.md").read_text(encoding="utf-8") if (pdir / "report" / "FINAL_REPORT.md").exists() else None,
                 }
@@ -135,11 +145,34 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765, open_browser: boo
                 self._send_json({"path": rel_path, "content": target.read_text(encoding="utf-8", errors="ignore")})
                 return
 
+            if path.startswith("/api/project/") and path.endswith("/run"):
+                project_id = path.split("/api/project/")[1].removesuffix("/run").strip("/")
+                qs = urllib.parse.parse_qs(parsed.query)
+                rel_path = qs.get("path", [""])[0]
+                if not project_id or project_id in {".", ".."} or "/" in project_id or "\\" in project_id:
+                    self._send_json({"error": "Invalid project id"}, 400)
+                    return
+                projects_root = (workspace_dir / "projects").resolve()
+                project_dir = (projects_root / project_id).resolve()
+                if project_dir.parent != projects_root:
+                    self._send_json({"error": "Invalid project path"}, 400)
+                    return
+                runs_dir = (project_dir / "runs").resolve()
+                if not rel_path.startswith("runs/") or "\\" in rel_path:
+                    self._send_json({"error": "Invalid run record path"}, 400)
+                    return
+                target = (project_dir / rel_path).resolve()
+                if target == runs_dir or not target.is_relative_to(runs_dir) or not target.is_file():
+                    self._send_json({"error": "Invalid or missing run record"}, 404)
+                    return
+                self._send_json({"path": rel_path, "content": target.read_text(encoding="utf-8", errors="ignore")})
+                return
+
             self._send_json({"error": "Not found"}, 404)
 
     server = HTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
-    print(f"[Skill Analyzer Viewer v4.0.0] 已启动: {url}")
+    print(f"[Skill Analyzer Viewer v4.1.0] 已启动: {url}")
     print(f"[Workspace] {workspace_dir}")
     print("按 Ctrl+C 停止服务。")
     if open_browser:
